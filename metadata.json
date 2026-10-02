@@ -1,0 +1,6 @@
+{
+  "name": "Vihaan's Spelling Bee Champ",
+  "description": "Interactive competition-grade Spelling Bee coach and simulator with audio pronunciation, voice spelling, Scripps word list, adaptive learning, and parent tools.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
