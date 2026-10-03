@@ -89,6 +89,7 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
 
   const sessionStartTime = useRef<number>(Date.now());
   const wordStartTime = useRef<number>(Date.now());
+  const inputRef = useRef<HTMLInputElement>(null);
   const currentWord = activeBeeWords[wordIndex];
 
   // Setup Voice Speller
@@ -225,6 +226,9 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
     if (isVoiceActive) {
       voiceSpellerRef.current.stop();
       setIsVoiceActive(false);
+      setTimeout(() => {
+        inputRef.current?.focus();
+      }, 50);
     } else {
       setIsVoiceActive(true);
       voiceSpellerRef.current.start((letters) => {
@@ -232,6 +236,78 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
       });
     }
   };
+
+  const handleSkipWord = () => {
+    if (isSubmitted) {
+      handleNextWordOrFinish();
+      return;
+    }
+    if (!currentWord) return;
+    if (voiceSpellerRef.current && isVoiceActive) {
+      voiceSpellerRef.current.stop();
+      setIsVoiceActive(false);
+    }
+    const cleanInput = userInput.trim() ? userInput.trim().toLowerCase() : '[passed]';
+    setIsSubmitted(true);
+    setResults((prev) => [
+      ...prev,
+      {
+        word: currentWord.word,
+        userSpelling: cleanInput,
+        isCorrect: false,
+        timeMs: Date.now() - wordStartTime.current,
+      },
+    ]);
+    if (profile.soundEnabled) soundEffects.playBeeBell();
+    setHostDialogue(`"Word passed. The correct spelling was ${currentWord.word.toUpperCase()}."`);
+    if (beeMode === 'competition' || beeMode === 'survival') {
+      setIsEliminated(true);
+    }
+  };
+
+  // Keyboard navigation & shortcuts handler for mouse-free contest participation
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (isConfiguring) return;
+
+      // 1. Toggle voice vs type mode: Alt+V, Alt+M, or F2
+      if ((e.altKey && (e.key === 'v' || e.key === 'V' || e.key === 'm' || e.key === 'M')) || e.key === 'F2') {
+        e.preventDefault();
+        toggleVoiceMode();
+        return;
+      }
+
+      // 2. Advance to next word when submitted
+      if (isSubmitted) {
+        if (e.key === 'Enter' || e.code === 'Space' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          handleNextWordOrFinish();
+          return;
+        }
+      }
+
+      // 3. Skip word when unsubmitted: Tab or Escape
+      if (!isSubmitted) {
+        if (e.key === 'Tab' || e.key === 'Escape') {
+          e.preventDefault();
+          handleSkipWord();
+          return;
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isConfiguring, isSubmitted, isVoiceActive, currentWord, isEliminated, wordIndex, activeBeeWords, userInput]);
+
+  // Focus input automatically on every new word
+  useEffect(() => {
+    if (!isConfiguring && !isSubmitted) {
+      setTimeout(() => {
+        inputRef.current?.focus();
+      }, 100);
+    }
+  }, [wordIndex, isConfiguring, isSubmitted]);
 
   const handleSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -710,9 +786,16 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
           <div>
             <form onSubmit={handleSubmit} className="mt-4 flex flex-col sm:flex-row gap-3">
               <input
+                ref={inputRef}
                 type="text"
                 value={userInput}
                 onChange={(e) => setUserInput(e.target.value.toLowerCase())}
+                onKeyDown={(e) => {
+                  if (e.key === 'Tab' || e.key === 'Escape') {
+                    e.preventDefault();
+                    handleSkipWord();
+                  }
+                }}
                 placeholder="Spell the word here..."
                 autoFocus
                 autoComplete="off"
@@ -724,24 +807,43 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
                 <button
                   type="button"
                   onClick={toggleVoiceMode}
-                  className={`px-4 py-3.5 rounded-2xl font-semibold flex items-center justify-center gap-2 border transition-all ${
+                  className={`px-4 py-3.5 rounded-2xl font-semibold flex items-center justify-center gap-2 border transition-all cursor-pointer ${
                     isVoiceActive
                       ? 'bg-rose-500 text-white border-rose-600 animate-pulse'
                       : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300'
                   }`}
-                  title="Speak letters aloud (e.g. A-C-C-O-M-M-O-D-A-T-I-O-N)"
+                  title="Switch between Voice and Type (Shortcut: Alt+V or F2)"
                 >
                   {isVoiceActive ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5 text-amber-600" />}
                   <span className="text-xs hidden sm:inline">{isVoiceActive ? 'Listening...' : 'Voice Spell'}</span>
+                  <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono rounded bg-white/70 border border-slate-300 text-slate-600 font-bold">
+                    Alt+V
+                  </kbd>
                 </button>
               )}
 
               <button
+                type="button"
+                onClick={handleSkipWord}
+                className="px-4 py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-2xl border border-slate-300 flex items-center justify-center gap-1.5 transition-all text-sm cursor-pointer"
+                title="Pass this word (Shortcut: Tab or Esc)"
+              >
+                <span>Pass</span>
+                <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono font-bold bg-white border border-slate-300 rounded text-slate-500">
+                  Tab
+                </kbd>
+              </button>
+
+              <button
                 type="submit"
                 disabled={!userInput.trim()}
-                className="px-8 py-3.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-600 hover:to-yellow-600 disabled:opacity-50 text-white font-bold rounded-2xl shadow-md shadow-amber-500/25 transition-all cursor-pointer"
+                className="px-8 py-3.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-600 hover:to-yellow-600 disabled:opacity-50 text-white font-bold rounded-2xl shadow-md shadow-amber-500/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
+                title="Submit spelling (Shortcut: Enter)"
               >
-                Submit Spelling
+                <span>Submit Spelling</span>
+                <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono font-bold bg-black/20 rounded text-white">
+                  Enter ↵
+                </kbd>
               </button>
             </form>
           </div>
@@ -770,12 +872,21 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
             <button
               onClick={handleNextWordOrFinish}
               className="px-8 py-3.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-2xl shadow-md shadow-amber-500/25 flex items-center gap-2 mx-auto transition-all cursor-pointer"
+              title="Continue to next round (Shortcut: Enter)"
             >
               <span>Continue Contest</span>
+              <kbd className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-black/20 rounded text-white">
+                Enter ↵
+              </kbd>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
         )}
+      </div>
+
+      {/* Keyboard Shortcuts Helper */}
+      <div className="mt-4 text-center text-xs text-slate-500">
+        Keyboard: <kbd className="px-1.5 py-0.5 bg-slate-200 rounded font-mono text-[11px] font-bold text-slate-700">Enter</kbd> to submit/continue · <kbd className="px-1.5 py-0.5 bg-slate-200 rounded font-mono text-[11px] font-bold text-slate-700">Tab</kbd> / <kbd className="px-1.5 py-0.5 bg-slate-200 rounded font-mono text-[11px] font-bold text-slate-700">Esc</kbd> to pass · <kbd className="px-1.5 py-0.5 bg-slate-200 rounded font-mono text-[11px] font-bold text-slate-700">Alt+V</kbd> to toggle voice
       </div>
     </div>
   );

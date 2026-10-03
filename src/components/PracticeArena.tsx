@@ -18,6 +18,8 @@ import {
   Volume1,
   Clock,
   Zap,
+  SkipForward,
+  Keyboard,
 } from 'lucide-react';
 import { SpellingWord, UserProfile } from '../types/spelling';
 import { speakWord, speakSpelling, soundEffects, VoiceSpeller, isSpeechRecognitionSupported } from '../utils/audio';
@@ -168,13 +170,17 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
 
   const toggleVoiceMode = () => {
     if (!voiceSpellerRef.current) {
-      alert('Speech recognition is not supported in this browser.');
+      console.warn('Speech recognition is not supported in this browser.');
       return;
     }
 
     if (isVoiceActive) {
       voiceSpellerRef.current.stop();
       setIsVoiceActive(false);
+      // Auto-focus input when switching back to typing mode
+      setTimeout(() => {
+        inputRef.current?.focus();
+      }, 50);
     } else {
       setIsVoiceActive(true);
       setVoiceTranscript('Listening... spell letter-by-letter!');
@@ -186,6 +192,9 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
         (err) => {
           console.warn('Voice error:', err);
           setIsVoiceActive(false);
+          setTimeout(() => {
+            inputRef.current?.focus();
+          }, 50);
         }
       );
     }
@@ -194,6 +203,41 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   const handleSpeakWord = (slow: boolean = false) => {
     if (!currentWord) return;
     speakWord(currentWord.word, { rate: slow ? 0.65 : profile.speechRate });
+  };
+
+  const handleSkipWord = () => {
+    if (isSubmitted) {
+      handleNextWord();
+      return;
+    }
+    if (!currentWord) return;
+
+    if (voiceSpellerRef.current && isVoiceActive) {
+      voiceSpellerRef.current.stop();
+      setIsVoiceActive(false);
+    }
+
+    const timeSpent = Math.max(500, Date.now() - wordStartTime);
+    const skippedSpelling = userInput.trim() ? userInput.trim().toLowerCase() : '[skipped]';
+
+    const result = {
+      word: currentWord,
+      userSpelling: skippedSpelling,
+      isCorrect: false,
+      timeMs: timeSpent,
+    };
+
+    setSessionResults((prev) => {
+      const copy = [...prev];
+      copy[currentIndex] = result;
+      return copy;
+    });
+
+    if (currentIndex + 1 < words.length) {
+      setCurrentIndex((prev) => prev + 1);
+    } else {
+      onFinishSession([...sessionResults, result]);
+    }
   };
 
   const handleSubmit = (e?: React.FormEvent) => {
@@ -277,6 +321,89 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
       handleSpeakWord();
     }, 100);
   };
+
+  // Keyboard navigation & shortcuts handler for 100% mouse-free practicing
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // 1. Selection key between Voice and Type mode: Alt+V, Alt+M, or F2
+      if ((e.altKey && (e.key === 'v' || e.key === 'V' || e.key === 'm' || e.key === 'M')) || e.key === 'F2') {
+        e.preventDefault();
+        toggleVoiceMode();
+        return;
+      }
+
+      // 2. Audio replay shortcut: Ctrl+Space or Alt+P
+      if ((e.ctrlKey && e.code === 'Space') || (e.altKey && (e.key === 'p' || e.key === 'P'))) {
+        e.preventDefault();
+        handleSpeakWord(false);
+        return;
+      }
+
+      // 3. During word input (unsubmitted):
+      if (!isSubmitted) {
+        // Shortcut to skip to next word: Tab, Escape, or Alt+S / Alt+N
+        if (
+          e.key === 'Tab' ||
+          e.key === 'Escape' ||
+          (e.altKey && (e.key === 's' || e.key === 'S' || e.key === 'n' || e.key === 'N'))
+        ) {
+          e.preventDefault();
+          handleSkipWord();
+          return;
+        }
+
+        // Contest inquiries shortcuts:
+        if (e.altKey && (e.key === 'd' || e.key === 'D')) {
+          e.preventDefault();
+          setShowDefinition(true);
+          if (profile.soundEnabled && currentWord) speakWord(`Definition: ${currentWord.definition}`);
+          return;
+        }
+        if (e.altKey && (e.key === 'e' || e.key === 'E')) {
+          e.preventDefault();
+          setShowSentence(true);
+          if (profile.soundEnabled && currentWord) speakWord(`Sentence: ${currentWord.exampleSentence}`);
+          return;
+        }
+        if (e.altKey && (e.key === 'o' || e.key === 'O')) {
+          e.preventDefault();
+          setShowOrigin(true);
+          if (profile.soundEnabled && currentWord) speakWord(`Language of origin: ${currentWord.etymology}`);
+          return;
+        }
+      }
+
+      // 4. After submission (feedback visible):
+      if (isSubmitted) {
+        // Enter, Space, ArrowRight, or Tab advances to the next word immediately!
+        if (e.key === 'Enter' || e.code === 'Space' || e.key === 'ArrowRight' || e.key === 'Tab') {
+          e.preventDefault();
+          handleNextWord();
+          return;
+        }
+        // Try again with Alt+R or 'r'
+        if ((e.altKey && (e.key === 'r' || e.key === 'R')) || (!isCorrect && (e.key === 'r' || e.key === 'R'))) {
+          e.preventDefault();
+          handleTryAgain();
+          return;
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    isSubmitted,
+    isCorrect,
+    currentIndex,
+    words,
+    currentWord,
+    isVoiceActive,
+    userInput,
+    wordStartTime,
+    sessionResults,
+    profile.soundEnabled,
+  ]);
 
   // Keyboard button click handler
   const handleVirtualKey = (letter: string) => {
@@ -571,6 +698,13 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                   type="text"
                   value={userInput}
                   onChange={(e) => setUserInput(e.target.value.toLowerCase())}
+                  onKeyDown={(e) => {
+                    // Direct key interception in the text input for instantaneous skip
+                    if (e.key === 'Tab' || e.key === 'Escape') {
+                      e.preventDefault();
+                      handleSkipWord();
+                    }
+                  }}
                   placeholder="Type or spell the word here..."
                   autoComplete="off"
                   autoCorrect="off"
@@ -589,30 +723,60 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 )}
               </div>
 
-              {/* Voice recognition button */}
+              {/* Voice / Type mode selection button with Alt+V shortcut key */}
               {isSpeechRecognitionSupported() && (
                 <button
                   type="button"
                   onClick={toggleVoiceMode}
-                  className={`px-4 py-3.5 rounded-2xl font-semibold flex items-center justify-center gap-2 border transition-all ${
+                  className={`px-4 py-3.5 rounded-2xl font-semibold flex items-center justify-center gap-2 border transition-all cursor-pointer ${
                     isVoiceActive
                       ? 'bg-rose-500 text-white border-rose-600 animate-pulse'
                       : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300'
                   }`}
-                  title="Spell letter-by-letter out loud"
+                  title="Switch between Voice and Type mode (Shortcut: Alt+V or F2)"
                 >
                   {isVoiceActive ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5 text-amber-600" />}
-                  <span className="text-xs hidden sm:inline">{isVoiceActive ? 'Listening...' : 'Voice Spell'}</span>
+                  <span className="text-xs hidden sm:inline">
+                    {isVoiceActive ? 'Voice Active' : 'Voice Mode'}
+                  </span>
+                  <kbd
+                    className={`hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono rounded font-bold ${
+                      isVoiceActive
+                        ? 'bg-rose-700 text-white'
+                        : 'bg-white border border-slate-300 text-slate-600'
+                    }`}
+                  >
+                    Alt+V
+                  </kbd>
                 </button>
               )}
 
+              {/* Skip to Next Word button with Tab shortcut key */}
+              <button
+                type="button"
+                onClick={handleSkipWord}
+                className="px-4 py-3.5 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 font-semibold rounded-2xl border border-slate-300 flex items-center justify-center gap-1.5 transition-all text-sm cursor-pointer shadow-2xs"
+                title="Skip to next word (Shortcut: Tab or Esc)"
+              >
+                <SkipForward className="w-4 h-4 text-slate-500" />
+                <span>Skip</span>
+                <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono font-bold bg-white border border-slate-300 rounded text-slate-600">
+                  Tab
+                </kbd>
+              </button>
+
+              {/* Submit with Enter key */}
               <button
                 type="submit"
                 disabled={!userInput.trim()}
-                className="px-7 py-3.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-600 hover:to-yellow-600 disabled:opacity-50 text-white font-bold rounded-2xl shadow-md shadow-amber-500/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
+                className="px-6 sm:px-7 py-3.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-600 hover:to-yellow-600 disabled:opacity-50 text-white font-bold rounded-2xl shadow-md shadow-amber-500/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
+                title="Submit spelling (Shortcut: Enter)"
               >
                 <span>Submit</span>
-                <CornerDownLeft className="w-4 h-4" />
+                <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono font-bold bg-black/20 rounded text-white">
+                  Enter ↵
+                </kbd>
+                <CornerDownLeft className="w-4 h-4 sm:hidden" />
               </button>
             </form>
 
@@ -622,6 +786,9 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 <span>Speaking transcript: </span>
                 <span className="font-mono font-bold text-sm tracking-widest text-slate-900">
                   {voiceTranscript || 'Say the letters clearly...'}
+                </span>
+                <span className="ml-auto text-[11px] text-slate-500">
+                  Press <kbd className="px-1 bg-white border border-slate-200 rounded font-mono font-semibold">Alt+V</kbd> to return to Type
                 </span>
               </div>
             )}
@@ -719,23 +886,31 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
               </div>
             )}
 
-            {/* Navigation buttons */}
+            {/* Navigation buttons with keyboard shortcut badges */}
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               {!isCorrect && (
                 <button
                   onClick={handleTryAgain}
-                  className="px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-sm flex items-center gap-2 transition-colors"
+                  className="px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-sm flex items-center gap-2 transition-colors cursor-pointer"
+                  title="Try this word again (Shortcut: Alt+R or R)"
                 >
                   <RotateCcw className="w-4 h-4 text-slate-600" />
-                  Try This Word Again
+                  <span>Try Again</span>
+                  <kbd className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-white border border-slate-300 rounded text-slate-600">
+                    Alt+R
+                  </kbd>
                 </button>
               )}
 
               <button
                 onClick={handleNextWord}
                 className="px-7 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-md shadow-amber-500/25 flex items-center gap-2 transition-all cursor-pointer"
+                title="Advance to next word (Shortcut: Enter or Space)"
               >
                 <span>{currentIndex + 1 < words.length ? 'Next Word' : 'View Results'}</span>
+                <kbd className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-black/20 rounded text-white">
+                  Enter ↵
+                </kbd>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -743,9 +918,33 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
         )}
       </div>
 
-      {/* Encouragement Footer */}
-      <div className="mt-6 text-center text-xs text-slate-500">
-        Tip: You can use your physical keyboard to type and press <kbd className="px-1.5 py-0.5 bg-slate-200 rounded font-mono text-[11px]">Enter</kbd> to submit!
+      {/* Keyboard Controls Bar (Complete Mouse-Free Practice) */}
+      <div className="mt-6 p-3 bg-slate-50 border border-slate-200 rounded-2xl shadow-2xs">
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-slate-600">
+          <span className="font-bold text-slate-700 flex items-center gap-1">
+            <Keyboard className="w-3.5 h-3.5 text-amber-600" /> Keyboard Shortcuts:
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <kbd className="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono text-[11px] font-bold text-slate-800 shadow-2xs">Enter</kbd>
+            <span>Submit / Next Word</span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <kbd className="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono text-[11px] font-bold text-slate-800 shadow-2xs">Tab</kbd>
+            <span className="text-slate-400">or</span>
+            <kbd className="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono text-[11px] font-bold text-slate-800 shadow-2xs">Esc</kbd>
+            <span>Skip to Next Word</span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <kbd className="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono text-[11px] font-bold text-slate-800 shadow-2xs">Alt+V</kbd>
+            <span className="text-slate-400">or</span>
+            <kbd className="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono text-[11px] font-bold text-slate-800 shadow-2xs">F2</kbd>
+            <span>Toggle Voice / Type</span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <kbd className="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono text-[11px] font-bold text-slate-800 shadow-2xs">Ctrl+Space</kbd>
+            <span>Hear Word Again</span>
+          </span>
+        </div>
       </div>
     </div>
   );
