@@ -35,9 +35,9 @@ export const DEFAULT_FAST_TRACK: FastTrackSettings = {
   includeMasteredInDrill: false,
 };
 
-// Initial Profile for Vihaan
+// Initial Profile for Public Contestant / Speller
 const DEFAULT_PROFILE: UserProfile = {
-  name: 'Vihaan',
+  name: 'Champion Speller',
   xp: 180,
   level: 2,
   streak: 3,
@@ -104,7 +104,13 @@ export const loadUserProfile = (): UserProfile => {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.PROFILE);
     if (!raw) return DEFAULT_PROFILE;
-    return { ...DEFAULT_PROFILE, ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw);
+    const profile = { ...DEFAULT_PROFILE, ...parsed };
+    // Automatically migrate legacy personalized default name to public standard
+    if (profile.name === 'Vihaan') {
+      profile.name = 'Champion Speller';
+    }
+    return profile;
   } catch {
     return DEFAULT_PROFILE;
   }
@@ -337,7 +343,7 @@ export const updateWordAttempt = (
 };
 
 // Adaptive Difficulty Calculator
-// Determines Vihaan's current optimal difficulty based on historical performance
+// Determines the speller's current optimal difficulty based on historical performance
 export const calculateAdaptiveProfile = (
   words: SpellingWord[],
   progress: Record<string, UserWordProgress>
@@ -441,14 +447,14 @@ export const getRecommendedPracticeWords = (
   // Pick up to 4 missed/due words
   const selectedMissed = missedOrDue.slice(0, 4);
 
-  // 2. Weak categories words (words sharing tags with Vihaan's frequent errors)
+  // 2. Weak categories words (words sharing tags with frequent errors)
   const weakCatWords = words.filter((w) => {
     if (selectedMissed.some((s) => s.id === w.id)) return false;
     return w.categories.some((cat) => adaptive.weakCategories.includes(cat));
   });
   const selectedCategoryWords = weakCatWords.slice(0, 3);
 
-  // 3. New words at his current recommended level
+  // 3. New words at current recommended level
   const levelWords = words.filter((w) => {
     if (selectedMissed.some((s) => s.id === w.id)) return false;
     if (selectedCategoryWords.some((s) => s.id === w.id)) return false;
@@ -486,9 +492,9 @@ export const getRecommendedPracticeWords = (
     combined = [...combined, ...remaining.slice(0, 10 - combined.length)];
   }
 
-  let strategyNote = `Targeted for Vihaan: ${selectedMissed.length} review words + ${selectedCategoryWords.length} pattern drills + challenge word!`;
+  let strategyNote = `Personalized for you: ${selectedMissed.length} review words + ${selectedCategoryWords.length} pattern drills + challenge word!`;
   if (selectedMissed.length === 0) {
-    strategyNote = `Fresh adaptive challenge tuned to Vihaan's ${adaptive.recommendedLevel} performance!`;
+    strategyNote = `Fresh adaptive challenge tuned to your ${adaptive.recommendedLevel} performance!`;
   }
 
   return {
@@ -611,7 +617,7 @@ export const getFastTrackSession = (
 
     strategyLabel = `Words #${startNum}–#${endNum}`;
     title = `🎯 Fast Track: Words #${startNum} to #${endNum}`;
-    customDetails = `Vihaan's custom range of ${strategyPool.length} words`;
+    customDetails = `Custom range of ${strategyPool.length} words`;
 
     const unmasteredInRange = strategyPool.filter((w) => !progress[w.id]?.isMastered);
     if (!settings.includeMasteredInDrill && unmasteredInRange.length > 0) {
@@ -631,7 +637,7 @@ export const getFastTrackSession = (
 
     strategyLabel = `Pages ${startPg}–${endPg}`;
     title = `📄 Fast Track: PDF Pages ${startPg} to ${endPg}`;
-    customDetails = `Vihaan's chosen section: Pages ${startPg} through ${endPg} (${strategyPool.length} words)`;
+    customDetails = `Targeted section: Pages ${startPg} through ${endPg} (${strategyPool.length} words)`;
 
     const unmasteredInPages = strategyPool.filter((w) => !progress[w.id]?.isMastered);
     if (!settings.includeMasteredInDrill && unmasteredInPages.length > 0) {

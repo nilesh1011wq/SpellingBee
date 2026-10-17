@@ -165,7 +165,7 @@ export const MistakeReview: React.FC<MistakeReviewProps> = ({
             <div className="bg-white rounded-3xl p-12 text-center border border-slate-200">
               <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto mb-3" />
               <h3 className="text-xl font-bold text-slate-900 font-display">
-                All caught up for today, Vihaan! 🎉
+                All caught up for today! 🎉
               </h3>
               <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
                 No words currently due in your spaced repetition queue. Try a Quick Practice session or challenge yourself in the Spelling Bee Arena!

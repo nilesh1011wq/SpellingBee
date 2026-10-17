@@ -1,6 +1,6 @@
 {
-  "name": "Vihaan's Spelling Bee Champ",
-  "description": "Interactive competition-grade Spelling Bee coach and simulator with audio pronunciation, voice spelling, Scripps word list, adaptive learning, and parent tools.",
-  "requestFramePermissions": ["microphone"],
+  "name": "Stratum Financial Intelligence",
+  "description": "Institutional-grade AI trading terminal and financial intelligence platform for quantitative analysis, real-time market telemetry, and generative alpha synthesis.",
+  "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

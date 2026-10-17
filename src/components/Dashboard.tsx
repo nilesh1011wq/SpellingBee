@@ -48,6 +48,7 @@ interface DashboardProps {
   onStartFastTrackSession: (words: SpellingWord[], title: string) => void;
   onOpenFastTrackSettings: () => void;
   onUpdateFastTrackSettings?: (settings: FastTrackSettings) => void;
+  onOpenAiChat?: () => void;
 }
 
 export const Dashboard: React.FC<DashboardProps> = ({
@@ -66,6 +67,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onStartFastTrackSession,
   onOpenFastTrackSettings,
   onUpdateFastTrackSettings,
+  onOpenAiChat,
 }) => {
   // Compute analytics
   const totalAttempts = Object.values(progress).reduce((acc, p) => acc + p.attempts, 0);
@@ -94,18 +96,20 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const todayGoal = profile.fastTrackSettings?.dailyWordTarget || 25;
   const todayPct = Math.min(100, Math.round((todayCompleted / Math.max(1, todayGoal)) * 100));
 
+  const spellerName = profile.name || 'Champion Speller';
+
   // Dynamic encouraging headline
   const getEncouragingMessage = () => {
     if (profile.streak >= 7) {
-      return `Phenomenal, Vihaan! You're on an incredible ${profile.streak}-word streak! 🔥`;
+      return `Phenomenal work, ${spellerName}! You're on an incredible ${profile.streak}-word streak! 🔥`;
     }
     if (profile.streak > 0) {
-      return `Great job, Vihaan! You're on a ${profile.streak}-word streak. Let's beat your best of ${profile.bestStreak}!`;
+      return `Great job, ${spellerName}! You're on a ${profile.streak}-word streak. Let's beat your best of ${profile.bestStreak}!`;
     }
     if (dueForReviewCount > 0) {
-      return `Welcome back, Vihaan! You have ${dueForReviewCount} words ready in your review queue. Let's master them!`;
+      return `Welcome back, ${spellerName}! You have ${dueForReviewCount} words ready in your review queue. Let's master them!`;
     }
-    return `Welcome back, Vihaan! Ready to conquer today's spelling bee challenges?`;
+    return `Welcome back, ${spellerName}! Ready to conquer today's spelling bee challenges?`;
   };
 
   return (
@@ -116,7 +120,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         <div className="relative z-10 max-w-2xl">
           <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/20 backdrop-blur-md rounded-full text-xs font-semibold mb-3 border border-white/25">
             <Sparkles className="w-3.5 h-3.5 text-yellow-100" />
-            <span>Vihaan's Competition Headquarters</span>
+            <span>National Championship Headquarters · Public Edition</span>
           </div>
 
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-display font-extrabold tracking-tight leading-tight">
@@ -124,7 +128,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </h1>
 
           <p className="text-sm sm:text-base text-amber-50/90 mt-3 leading-relaxed">
-            Your personalized coach is tracking your mastery, patterns, and competition readiness. Step into the arena or take a quick 10-word drill!
+            Your personalized coach is tracking your mastery, patterns, and competition readiness. Step into the arena, ask Gemini AI, or take a quick 10-word drill!
           </p>
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -136,6 +140,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <span>Quick Practice (10 Words)</span>
               <ArrowRight className="w-4 h-4 text-white/70" />
             </button>
+
+            {onOpenAiChat && (
+              <button
+                onClick={onOpenAiChat}
+                className="px-5 py-3.5 bg-white/25 hover:bg-white/35 backdrop-blur-md text-white rounded-2xl font-bold text-sm border border-white/30 transition-all flex items-center gap-2 cursor-pointer"
+              >
+                <Sparkles className="w-4 h-4 text-yellow-200" />
+                <span>Ask Gemini AI Coach</span>
+              </button>
+            )}
 
             <button
               onClick={onStartBee}
@@ -162,7 +176,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-3 py-1 bg-amber-500 text-white text-xs font-extrabold rounded-full flex items-center gap-1 shadow-xs">
                 <Zap className="w-3.5 h-3.5 fill-white text-white" />
-                VIHAAN'S FAST TRACK STRATEGY
+                NATIONAL FAST TRACK STRATEGY
               </span>
               <span className="px-3 py-1 bg-slate-100 text-slate-800 text-xs font-bold rounded-full border border-slate-200">
                 Mode: {fastTrack.strategyLabel}
@@ -187,7 +201,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             {/* Quick Strategy Switcher Pills */}
             <div className="pt-1">
               <span className="text-[11px] font-bold text-slate-400 block mb-1.5 uppercase tracking-wider">
-                Vihaan's Quick Switch Plan:
+                Rapid Exam Switch Plan:
               </span>
               <div className="flex flex-wrap items-center gap-1.5 text-xs">
                 {[
@@ -361,7 +375,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
 
         <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-          <span className="text-xs font-semibold text-slate-500 block">Vihaan's Level</span>
+          <span className="text-xs font-semibold text-slate-500 block">Speller Level</span>
           <div className="text-2xl font-bold font-mono text-indigo-600 mt-1">Lv.{profile.level}</div>
           <span className="text-[11px] text-slate-500 mt-0.5 block">
             {profile.xp} total XP
@@ -467,7 +481,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   Challenge Mode
                 </h3>
                 <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                  High-difficulty competition & expert vocabulary designed to push Vihaan's limits and prepare for championship tiebreakers.
+                  High-difficulty competition & expert vocabulary designed to push your limits and prepare for championship tiebreakers.
                 </p>
               </div>
               <div className="mt-5 flex items-center justify-between text-xs font-bold text-orange-600">

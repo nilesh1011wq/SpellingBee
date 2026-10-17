@@ -131,7 +131,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
   const handleApproveAll = () => {
     if (generatedWords.length === 0) return;
     onAddMultipleWords(generatedWords);
-    setApprovedStatus(`Successfully added ${generatedWords.length} words to Vihaan's practice library!`);
+    setApprovedStatus(`Successfully added ${generatedWords.length} words to practice library!`);
     setGeneratedWords([]);
   };
 
@@ -189,7 +189,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
         definition: parts[2] || `Competition spelling word: ${w}`,
         etymology: parts[3] || 'Latin or Greek',
         originLanguage: parts[3] || 'Competition vocabulary',
-        exampleSentence: parts[4] || `The judge asked Vihaan to spell _____.`,
+        exampleSentence: parts[4] || `The judge asked the speller to spell _____.`,
         categories: ['Parent Uploaded'],
         custom: true,
       });
@@ -197,7 +197,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
 
     if (addedList.length > 0) {
       onAddMultipleWords(addedList);
-      alert(`Imported ${addedList.length} words into Vihaan's library!`);
+      alert(`Imported ${addedList.length} words into library!`);
       setBulkText('');
     }
   };
@@ -212,7 +212,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
     const setItem: CompetitionSet = {
       id: `set-${Date.now()}`,
       title: newSetTitle.trim(),
-      description: newSetDesc.trim() || 'Custom parent competition list for Vihaan',
+      description: newSetDesc.trim() || 'Custom competition list',
       difficulty: newSetDifficulty,
       wordIds: selectedWordIdsForSet,
       isCustom: true,
@@ -233,10 +233,10 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
           <Lock className="w-8 h-8" />
         </div>
         <h2 className="text-2xl font-display font-bold text-slate-900">
-          Parent Controls & Tools
+          Parent & Coach Control Suite
         </h2>
         <p className="text-xs text-slate-500 mt-1 mb-6">
-          To protect Vihaan's test environment, please enter PIN <span className="font-mono font-bold text-amber-800">2026</span> or answer: 8 × 7 = ?
+          To protect the competition environment, please enter PIN <span className="font-mono font-bold text-amber-800">2026</span> or answer: 8 × 7 = ?
         </p>
 
         <form onSubmit={handleUnlock} className="space-y-4">
@@ -285,7 +285,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-display font-bold text-slate-900">
-            Coach Dashboard for Vihaan
+            Coach & Parent Dashboard
           </h1>
         </div>
 
@@ -357,7 +357,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
               AI-Powered Competition Word Generator
             </h3>
             <p className="text-xs text-slate-500 mt-1">
-              Enter any prompt to automatically create authentic Scripps-level spelling bee words with pronunciations, definitions, etymologies, and mnemonic tricks. You can review and approve every word before Vihaan sees it.
+              Enter any prompt to automatically create authentic Scripps-level spelling bee words with pronunciations, definitions, etymologies, and mnemonic tricks. You can review and approve every word before assigning it to the practice library.
             </p>
           </div>
 
@@ -446,7 +446,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
                   className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  Approve & Add to Vihaan's Library
+                  Approve & Add to Practice Library
                 </button>
               </div>
 
@@ -495,7 +495,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs">
           <h3 className="text-lg font-bold text-slate-900 mb-1">Add Single Custom Word</h3>
           <p className="text-xs text-slate-500 mb-6">
-            Add words from Vihaan's school list or upcoming competition study booklet.
+            Add words from your school list or upcoming competition study booklet.
           </p>
 
           <form onSubmit={handleSaveManualWord} className="space-y-4">
@@ -628,7 +628,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
                 type="submit"
                 className="px-6 py-3 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl text-xs shadow-xs transition-colors cursor-pointer"
               >
-                Save Word to Vihaan's Library
+                Save Word to Practice Library
               </button>
             </div>
           </form>
@@ -643,7 +643,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
               Active Competition Sets
             </h3>
             <p className="text-xs text-slate-500 mb-6">
-              Create and assign targeted competition sets (e.g. "School Round", "Finals Drill") so Vihaan can focus on specific tournaments.
+              Create and assign targeted competition sets (e.g. "School Round", "Finals Drill") so spellers can focus on specific tournaments.
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -692,7 +692,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
                       className="mt-5 w-full py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-bold transition-colors shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <BookOpen className="w-3.5 h-3.5" />
-                      <span>Start Vihaan on This Set</span>
+                      <span>Start Practice on This Set</span>
                     </button>
                   </div>
                 );

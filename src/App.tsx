@@ -9,6 +9,9 @@ import { ProgressDashboard } from './components/ProgressDashboard';
 import { ParentDashboard } from './components/ParentDashboard';
 import { BadgeModal } from './components/BadgeModal';
 import { FastTrackModal } from './components/FastTrackModal';
+import { LandingPage } from './components/landing/LandingPage';
+import { AiChatSupportModal } from './components/AiChatSupportModal';
+import { FloatingAiChatTrigger } from './components/FloatingAiChatTrigger';
 
 import {
   SpellingWord,
@@ -47,10 +50,15 @@ export default function App() {
   const [sessions, setSessions] = useState<PracticeSessionRecord[]>(loadSessions);
   const [badges, setBadges] = useState<Badge[]>(loadBadges);
 
+  // Active view mode: 'landing' (showcase website) vs 'app' (interactive workspace)
+  const [viewMode, setViewMode] = useState<'landing' | 'app'>('landing');
+
   // Active view state
   const [currentTab, setCurrentTab] = useState<string>('dashboard');
   const [isParentMode, setIsParentMode] = useState<boolean>(false);
   const [isFastTrackModalOpen, setIsFastTrackModalOpen] = useState<boolean>(false);
+  const [isAiChatOpen, setIsAiChatOpen] = useState<boolean>(false);
+  const [aiChatContextWord, setAiChatContextWord] = useState<string | undefined>(undefined);
 
   // Active Practice state
   const [activePracticeWords, setActivePracticeWords] = useState<SpellingWord[] | null>(null);
@@ -144,7 +152,7 @@ export default function App() {
   // Launch Recommended Practice (from Coach)
   const handleStartRecommendedPractice = (recWords: SpellingWord[]) => {
     setActivePracticeWords(recWords);
-    setPracticeTitle('🧠 Coach Vihaan’s Adaptive Workout');
+    setPracticeTitle('🧠 Grandmaster AI Adaptive Workout');
     setPracticeMode('custom');
     setCurrentTab('practice-arena');
   };
@@ -382,10 +390,33 @@ export default function App() {
     setCompetitionSets((prev) => [newSet, ...prev]);
   };
 
+  if (viewMode === 'landing') {
+    return (
+      <>
+        <LandingPage
+          onLaunchApp={() => setViewMode('app')}
+          onOpenAiChat={() => {
+            setAiChatContextWord(undefined);
+            setIsAiChatOpen(true);
+          }}
+        />
+        <FloatingAiChatTrigger onOpen={() => setIsAiChatOpen(true)} />
+        <AiChatSupportModal
+          isOpen={isAiChatOpen}
+          onClose={() => {
+            setIsAiChatOpen(false);
+            setAiChatContextWord(undefined);
+          }}
+          initialWord={aiChatContextWord}
+        />
+      </>
+    );
+  }
+
   return (
-    <div className="min-h-screen flex flex-col bg-amber-50/40 text-slate-900 font-sans selection:bg-amber-200">
+    <div className="min-h-screen flex flex-col bg-[#0B0B0B] text-[#F5F5F5] font-sans selection:bg-[#FF6A00]/30 selection:text-white">
       
-      {/* Global Navigation */}
+      {/* Global Navigation with Exit to Landing */}
       <Navbar
         currentTab={currentTab}
         setCurrentTab={setCurrentTab}
@@ -394,6 +425,11 @@ export default function App() {
         onOpenParent={() => setCurrentTab('parent')}
         isParentMode={currentTab === 'parent'}
         onOpenFastTrack={() => setIsFastTrackModalOpen(true)}
+        onExitToLanding={() => setViewMode('landing')}
+        onOpenAiChat={() => {
+          setAiChatContextWord(undefined);
+          setIsAiChatOpen(true);
+        }}
       />
 
       {/* Main Content Router */}
@@ -415,6 +451,10 @@ export default function App() {
             onStartFastTrackSession={handleStartFastTrackSession}
             onOpenFastTrackSettings={() => setIsFastTrackModalOpen(true)}
             onUpdateFastTrackSettings={handleSaveFastTrackSettings}
+            onOpenAiChat={() => {
+              setAiChatContextWord(undefined);
+              setIsAiChatOpen(true);
+            }}
           />
         )}
 
@@ -505,16 +545,41 @@ export default function App() {
         />
       )}
 
+      {/* Floating AI Chat Support Widget */}
+      <FloatingAiChatTrigger
+        onOpen={() => {
+          setAiChatContextWord(undefined);
+          setIsAiChatOpen(true);
+        }}
+      />
+
+      {/* Gemini AI Chat Support Modal */}
+      <AiChatSupportModal
+        isOpen={isAiChatOpen}
+        onClose={() => {
+          setIsAiChatOpen(false);
+          setAiChatContextWord(undefined);
+        }}
+        initialWord={aiChatContextWord}
+      />
+
       {/* Footer */}
-      <footer className="border-t border-amber-200/60 bg-white/70 py-6 text-center text-xs text-slate-500">
+      <footer className="border-t border-white/[0.08] bg-[#0B0B0B] py-6 text-center text-xs text-[#A5A5A5]">
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <span className="font-bold text-slate-800">Vihaan's Spelling Bee Champ</span>
+            <span className="font-bold text-white">LEXICON ARENA</span>
             <span>·</span>
-            <span>Competition-Ready Vocabulary & Pronunciation</span>
+            <span>National Spelling Bee Championship Platform · Public Open Access</span>
           </div>
-          <div className="text-slate-400">
-            Dedicated practice suite powered by authentic Scripps competition words & AI coaching
+          <div className="flex items-center gap-3 text-[#A5A5A5]">
+            <button
+              onClick={() => setViewMode('landing')}
+              className="text-[#FF7A18] hover:text-[#FFA05C] font-semibold transition-colors cursor-pointer"
+            >
+              ← Back to Overview / Showcase
+            </button>
+            <span>·</span>
+            <span>2,499 Official Scripps Words Active (Sheets 1–5)</span>
           </div>
         </div>
       </footer>

@@ -245,7 +245,7 @@ export const FastTrackModal: React.FC<FastTrackModalProps> = ({
 
           <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/20 backdrop-blur-md rounded-full text-xs font-extrabold mb-2 border border-white/25">
             <Zap className="w-3.5 h-3.5 fill-yellow-200 text-yellow-200" />
-            <span>Vihaan's Fast Track Control Center</span>
+            <span>National Fast Track Control Center</span>
           </div>
 
           <h2 className="text-2xl sm:text-3xl font-display font-extrabold tracking-tight">
@@ -302,12 +302,12 @@ export const FastTrackModal: React.FC<FastTrackModalProps> = ({
             </div>
           </div>
 
-          {/* 1. Vihaan's Learning Attack Mode */}
+          {/* 1. Learning Attack Mode */}
           <div>
             <div className="flex items-center justify-between mb-2.5">
               <label className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                 <Compass className="w-4 h-4 text-amber-600" />
-                <span>1. Choose Vihaan's Learning Attack Mode</span>
+                <span>1. Choose Learning Attack Mode</span>
               </label>
               <span className="text-xs text-slate-500">Click any strategy to configure</span>
             </div>
@@ -324,8 +324,8 @@ export const FastTrackModal: React.FC<FastTrackModalProps> = ({
                 {
                   id: 'custom-range' as FastTrackStrategyType,
                   title: `🎯 Custom Word Range (#1 to #${totalExamWords})`,
-                  desc: `Vihaan's choice: pick exact starting and ending word numbers (e.g. #1 to #50 or #1 to #${totalExamWords}).`,
-                  badge: "Vihaan's Choice",
+                  desc: `Pick exact starting and ending word numbers (e.g. #1 to #50 or #1 to #${totalExamWords}).`,
+                  badge: 'Custom Choice',
                   color: 'indigo',
                 },
                 {
@@ -400,7 +400,7 @@ export const FastTrackModal: React.FC<FastTrackModalProps> = ({
             </div>
           </div>
 
-          {/* 1B. SUB-CONTROLS FOR VIHAAN'S CHOICE */}
+          {/* 1B. SUB-CONTROLS FOR CUSTOM RANGE CHOICE */}
           {strategy === 'custom-range' && (
             <div className="p-4 bg-indigo-50/70 border-2 border-indigo-200 rounded-2xl space-y-3 animate-fade-in">
               <div className="flex items-center justify-between">
@@ -636,7 +636,7 @@ export const FastTrackModal: React.FC<FastTrackModalProps> = ({
             <div className="text-[11px] text-slate-600 flex items-center gap-2 pt-1">
               <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
               <span>
-                To complete all {poolUnmastered} unmastered words in your selected plan over {daysLeft} days, Vihaan should learn{' '}
+                To complete all {poolUnmastered} unmastered words in your selected plan over {daysLeft} days, you should learn{' '}
                 <strong className="text-amber-800 font-bold">{neededDailyPace} words/day</strong>.
               </span>
             </div>
@@ -779,7 +779,7 @@ export const FastTrackModal: React.FC<FastTrackModalProps> = ({
             onClick={handleSave}
             className="w-full sm:w-auto px-5 py-2.5 bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 rounded-xl font-bold text-xs transition-colors cursor-pointer"
           >
-            Save Vihaan's Strategy
+            Save Strategy Settings
           </button>
 
           <button

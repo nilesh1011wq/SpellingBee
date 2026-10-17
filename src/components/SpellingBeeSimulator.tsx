@@ -168,8 +168,9 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
     setShowPos(false);
     wordStartTime.current = Date.now();
 
-    const announcement = `Vihaan, your word is: ${currentWord.word}.`;
-    setHostDialogue(`"Vihaan, please listen carefully and spell your word."`);
+    const spellerName = profile.name || 'Speller';
+    const announcement = `${spellerName}, your word is: ${currentWord.word}.`;
+    setHostDialogue(`"${spellerName}, please listen carefully and spell your word."`);
 
     const timer = setTimeout(() => {
       if (profile.soundEnabled) {
@@ -334,7 +335,8 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
 
     if (correct) {
       if (profile.soundEnabled) soundEffects.playCorrectSound();
-      setHostDialogue(`"That is correct, Vihaan! ${currentWord.word.toUpperCase()}!"`);
+      const spellerName = profile.name || 'Speller';
+      setHostDialogue(`"That is correct, ${spellerName}! ${currentWord.word.toUpperCase()}!"`);
     } else {
       if (profile.soundEnabled) {
         soundEffects.playBeeBell(); // Authentic Scripps elimination bell!
@@ -366,7 +368,7 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
       }
       setWordIndex((i) => i + 1);
     } else {
-      // Vihaan won the bee!
+      // Speller won the bee!
       setIsVictory(true);
       soundEffects.playFanfare();
     }
@@ -461,7 +463,7 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
                   <Flame className="w-4 h-4 text-orange-500" />
                 </div>
                 <p className="text-xs text-slate-500 leading-relaxed">
-                  Continuous sudden death. How many consecutive words can Vihaan master?
+                  Continuous sudden death. How many consecutive words can you master?
                 </p>
               </button>
 
@@ -558,7 +560,7 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
           Scripps Simulator Champion
         </span>
         <h1 className="text-3xl sm:text-4xl font-display font-extrabold text-slate-900 mt-1">
-          Incredible Victory, Vihaan! 🎉
+          Incredible Victory, {profile.name || 'Champion'}! 🎉
         </h1>
         <p className="text-base text-slate-600 mt-2 max-w-lg mx-auto">
           You mastered all 15 competition words without elimination and took home the championship trophy!
@@ -570,7 +572,7 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
           <h3 className="font-display font-bold text-xl text-amber-900">Spelling Bee Champion</h3>
           <p className="text-xs text-amber-700 mt-0.5">Awarded to</p>
           <div className="text-2xl font-extrabold text-slate-900 my-2 font-display">
-            Vihaan
+            {profile.name || 'Champion Speller'}
           </div>
           <p className="text-xs text-slate-600">
             For outstanding vocabulary, poise under pressure, and spelling accuracy.
@@ -612,7 +614,7 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
           The Bell Has Rung!
         </h2>
         <p className="text-sm text-slate-600 mt-2">
-          "That was a great round, Vihaan! Even the greatest national champions miss words when they stretch their skills."
+          "That was a great round, {profile.name || 'Champion'}! Even the greatest national champions miss words when they stretch their skills."
         </p>
 
         <div className="my-6 p-5 bg-white rounded-2xl border border-slate-200 text-left shadow-xs">
@@ -702,7 +704,7 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
               Official Pronouncer
             </span>
             <p className="text-base sm:text-lg font-semibold text-slate-900 mt-0.5 leading-snug">
-              {hostDialogue || `"Vihaan, please listen carefully and spell your word."`}
+              {hostDialogue || `"${profile.name || 'Speller'}, please listen carefully and spell your word."`}
             </p>
           </div>
         </div>
@@ -725,10 +727,10 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
           </button>
         </div>
 
-        {/* Vihaan's Official Requests Toolbar */}
+        {/* Official Speller Inquiries Toolbar */}
         <div className="my-6 pt-4 border-t border-slate-100">
           <p className="text-xs font-semibold text-slate-500 mb-2 text-center">
-            Vihaan's Questions to the Official Pronouncer
+            Official Questions to the Pronouncer
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2">
             <button
@@ -781,7 +783,7 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
           </div>
         </div>
 
-        {/* Vihaan's Spelling Submission Podium */}
+        {/* Official Spelling Submission Podium */}
         {!isSubmitted ? (
           <div>
             <form onSubmit={handleSubmit} className="mt-4 flex flex-col sm:flex-row gap-3">

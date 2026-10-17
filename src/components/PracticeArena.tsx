@@ -59,7 +59,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     }[]
   >([]);
 
-  // Requests made by Vihaan
+  // Requests made by speller
   const [showDefinition, setShowDefinition] = useState(false);
   const [showSentence, setShowSentence] = useState(false);
   const [showOrigin, setShowOrigin] = useState(false);
@@ -424,7 +424,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     return (
       <div className="flex flex-col gap-2 my-2 p-3 bg-slate-50 rounded-xl border border-slate-200">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-slate-500 w-24">Vihaan spelled:</span>
+          <span className="text-xs font-semibold text-slate-500 w-24">You spelled:</span>
           <div className="flex flex-wrap gap-1 font-mono text-lg font-bold">
             {attemptArr.map((char, idx) => {
               const matches = targetArr[idx] === char;
@@ -823,7 +823,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
               <div className="p-5 bg-emerald-50 rounded-2xl border border-emerald-200 text-emerald-900">
                 <div className="flex items-center justify-center gap-2 text-2xl font-display font-bold text-emerald-700 mb-2">
                   <CheckCircle2 className="w-7 h-7 text-emerald-600 fill-emerald-100" />
-                  <span>Correct! 🎉 Excellent work, Vihaan!</span>
+                  <span>Correct! 🎉 Excellent work, {profile.name || 'Champion'}!</span>
                 </div>
                 <p className="text-sm text-emerald-800">
                   You nailed <span className="font-mono font-bold uppercase">{currentWord.word}</span>! +20 XP
@@ -878,7 +878,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 {aiCoachTip && (
                   <div className="mt-3 p-3 bg-white rounded-xl border border-amber-300 text-xs text-slate-800 leading-relaxed shadow-2xs">
                     <div className="flex items-center gap-1.5 font-bold text-amber-800 mb-1">
-                      <Sparkles className="w-3.5 h-3.5 text-amber-600" /> Coach Vihaan's Insight:
+                      <Sparkles className="w-3.5 h-3.5 text-amber-600" /> Scripps AI Coach Insight:
                     </div>
                     {aiCoachTip}
                   </div>

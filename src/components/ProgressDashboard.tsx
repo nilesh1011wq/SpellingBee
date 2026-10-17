@@ -206,7 +206,7 @@ export const ProgressDashboard: React.FC<ProgressDashboardProps> = ({
 
           <div className="mt-4 p-3 bg-amber-50 rounded-xl text-xs text-amber-900 leading-relaxed border border-amber-200">
             <span className="font-bold">Coach Insight: </span>
-            Vihaan performs best on intermediate words ({adaptive.accuracyByDifficulty.intermediate.percentage}%). Advanced words will sharpen his competition composure.
+            You perform best on intermediate words ({adaptive.accuracyByDifficulty.intermediate.percentage}%). Advanced words will sharpen your competition composure.
           </div>
         </div>
 
@@ -245,7 +245,7 @@ export const ProgressDashboard: React.FC<ProgressDashboardProps> = ({
           {adaptive.weakCategories.length > 0 && (
             <div className="p-3 bg-indigo-50/70 rounded-xl border border-indigo-100 text-xs text-indigo-900">
               <span className="font-bold">Focus Pattern: </span>
-              Vihaan's misses most often involve{' '}
+              Your practice misses most often involve{' '}
               <span className="font-bold underline">{adaptive.weakCategories.join(', ')}</span>.
             </div>
           )}

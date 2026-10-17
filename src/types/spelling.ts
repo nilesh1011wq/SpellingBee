@@ -34,9 +34,9 @@ export interface UserWordProgress {
 
 export type FastTrackStrategyType =
   | 'unmastered-sprint' // 100% untouched words to cover all words quickly
-  | 'custom-range' // Vihaan's choice of word range (#from to #to)
-  | 'page-range' // Vihaan's choice of PDF page range (Page X to Y)
-  | 'difficulty-focus' // Vihaan's choice of difficulty level
+  | 'custom-range' // Speller's choice of word range (#from to #to)
+  | 'page-range' // Speller's choice of PDF page range (Page X to Y)
+  | 'difficulty-focus' // Targeted difficulty level
   | 'traps-and-origins' // Tricky spellings (double letters, silent letters, French/Greek)
   | 'balanced-srs' // 70% new + 30% mistake review
   | 'tier-milestone' // Tier by tier (Beginner -> Intermediate -> Advanced -> Expert)
@@ -50,7 +50,7 @@ export interface FastTrackSettings {
   orderPreference: 'page-order' | 'random' | 'hardest-first' | 'weakest-first';
   autoPlayAudio: boolean;
   timerSecondsPerWord: number; // 0 for no timer, or 10, 15, 20, 30
-  // Custom range options based on Vihaan's choice
+  // Custom range options based on speller's selection
   customWordRange?: { startWord: number; endWord: number };
   customPageRange?: { startPage: number; endPage: number };
   customDifficulty?: Difficulty | 'all';
