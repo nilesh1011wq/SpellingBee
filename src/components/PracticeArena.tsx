@@ -30,6 +30,7 @@ import {
   VoiceSpeller,
   isSpeechRecognitionSupported,
   getUsPronunciationInfo,
+  maskWordInText,
 } from '../utils/audio';
 
 interface PracticeArenaProps {
@@ -581,17 +582,26 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
             </button>
           </div>
 
-          {/* US Phonetic Guide pill */}
-          <div className="flex flex-wrap items-center justify-center gap-2 mb-2 text-xs font-mono text-slate-500">
-            <span className="text-amber-800 font-bold">MW Diacritic:</span>
-            <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-semibold border border-slate-200">
-              {getUsPronunciationInfo(currentWord.word, currentWord.diacritic).respelling}
-            </span>
-            <span className="text-slate-400">•</span>
-            <span className="text-slate-600">
-              {getUsPronunciationInfo(currentWord.word, currentWord.diacritic).syllablesJoined}
-            </span>
-          </div>
+          {/* US Phonetic Guide pill - STRICTLY hidden before submission so answers are never spoiled */}
+          {isSubmitted ? (
+            <div className="flex flex-wrap items-center justify-center gap-2 mb-2 text-xs font-mono text-slate-500 animate-in fade-in duration-300">
+              <span className="text-amber-800 font-bold">MW Diacritic:</span>
+              <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-semibold border border-slate-200">
+                {getUsPronunciationInfo(currentWord.word, currentWord.diacritic).respelling}
+              </span>
+              <span className="text-slate-400">•</span>
+              <span className="text-slate-600">
+                {getUsPronunciationInfo(currentWord.word, currentWord.diacritic).syllablesJoined}
+              </span>
+            </div>
+          ) : (
+            <div className="flex items-center justify-center gap-2 mb-2 text-xs text-slate-500">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 text-amber-900 border border-amber-300/60 font-medium">
+                <Volume2 className="w-3.5 h-3.5 text-amber-600 animate-pulse" />
+                Listen carefully to pronounce · Spell below
+              </span>
+            </div>
+          )}
 
           {/* Hidden Word Display (Letter Placeholder Bubbles) */}
           <div className="flex flex-wrap items-center justify-center gap-2 my-4 min-h-[48px]">
@@ -694,19 +704,25 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
               {showDefinition && (
                 <div>
                   <span className="font-bold text-slate-700">Definition: </span>
-                  <span className="text-slate-800">{currentWord.definition}</span>
+                  <span className="text-slate-800">
+                    {isSubmitted ? currentWord.definition : maskWordInText(currentWord.definition, currentWord.word)}
+                  </span>
                 </div>
               )}
               {showSentence && (
                 <div>
                   <span className="font-bold text-slate-700">Sentence: </span>
-                  <span className="text-slate-800 italic">"{currentWord.exampleSentence}"</span>
+                  <span className="text-slate-800 italic">
+                    "{isSubmitted ? currentWord.exampleSentence : maskWordInText(currentWord.exampleSentence, currentWord.word)}"
+                  </span>
                 </div>
               )}
               {showOrigin && (
                 <div>
                   <span className="font-bold text-slate-700">Etymology: </span>
-                  <span className="text-slate-800">{currentWord.etymology}</span>
+                  <span className="text-slate-800">
+                    {isSubmitted ? currentWord.etymology : maskWordInText(currentWord.etymology, currentWord.word)}
+                  </span>
                 </div>
               )}
               {showPos && (
@@ -859,8 +875,16 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 <p className="text-sm text-emerald-800">
                   You nailed <span className="font-mono font-bold uppercase">{currentWord.word}</span>! +20 XP
                 </p>
-                <div className="mt-3 text-xs text-emerald-700 font-mono">
-                  [{currentWord.diacritic}] · {currentWord.etymology}
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs font-mono text-emerald-800">
+                  <span className="px-2 py-0.5 rounded bg-emerald-100/80 border border-emerald-300 font-bold">
+                    MW Diacritic: {getUsPronunciationInfo(currentWord.word, currentWord.diacritic).respelling}
+                  </span>
+                  <span>•</span>
+                  <span className="px-2 py-0.5 rounded bg-emerald-100/80 border border-emerald-300 font-bold">
+                    Syllables: {getUsPronunciationInfo(currentWord.word, currentWord.diacritic).syllablesJoined}
+                  </span>
+                  <span>•</span>
+                  <span>{currentWord.etymology}</span>
                 </div>
               </div>
             ) : (
@@ -871,6 +895,21 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 </div>
                 
                 {renderSpellingDiff(currentWord.word, userInput)}
+
+                {/* Official US Pronunciation & Syllables reveal for post-test analysis */}
+                <div className="mt-3 p-3 bg-white rounded-xl border border-rose-200 text-xs">
+                  <div className="flex flex-wrap items-center gap-2 font-mono">
+                    <span className="font-bold text-slate-700">MW Diacritic:</span>
+                    <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200 font-semibold">
+                      {getUsPronunciationInfo(currentWord.word, currentWord.diacritic).respelling}
+                    </span>
+                    <span className="text-slate-300">•</span>
+                    <span className="font-bold text-slate-700">Syllables:</span>
+                    <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-200 font-semibold">
+                      {getUsPronunciationInfo(currentWord.word, currentWord.diacritic).syllablesJoined}
+                    </span>
+                  </div>
+                </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 text-xs text-slate-700">
                   <div className="bg-white p-3 rounded-xl border border-rose-100">

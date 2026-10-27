@@ -19,7 +19,7 @@ import {
   Volume1,
 } from 'lucide-react';
 import { SpellingWord, UserProfile, BeeMode, Difficulty } from '../types/spelling';
-import { speakWord, soundEffects, VoiceSpeller, isSpeechRecognitionSupported } from '../utils/audio';
+import { speakWord, soundEffects, VoiceSpeller, isSpeechRecognitionSupported, maskWordInText } from '../utils/audio';
 
 interface SpellingBeeSimulatorProps {
   allWords: SpellingWord[];
@@ -203,21 +203,21 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
   const askDefinition = () => {
     if (!currentWord) return;
     setShowDefinition(true);
-    setHostDialogue(`Definition: "${currentWord.definition}"`);
+    setHostDialogue(`Definition: "${maskWordInText(currentWord.definition, currentWord.word)}"`);
     speakWord(`The definition is: ${currentWord.definition}`);
   };
 
   const askSentence = () => {
     if (!currentWord) return;
     setShowSentence(true);
-    setHostDialogue(`Sentence: "${currentWord.exampleSentence}"`);
+    setHostDialogue(`Sentence: "${maskWordInText(currentWord.exampleSentence, currentWord.word)}"`);
     speakWord(`Sentence: ${currentWord.exampleSentence}`);
   };
 
   const askOrigin = () => {
     if (!currentWord) return;
     setShowOrigin(true);
-    setHostDialogue(`Language of origin: "${currentWord.etymology}"`);
+    setHostDialogue(`Language of origin: "${maskWordInText(currentWord.etymology, currentWord.word)}"`);
     speakWord(`This word comes from: ${currentWord.etymology}`);
   };
 

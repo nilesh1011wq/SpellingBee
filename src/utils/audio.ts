@@ -527,3 +527,15 @@ export class VoiceSpeller {
     return this.isListening;
   }
 }
+
+/**
+ * Masks the target word in sentences, definitions, or etymology hints so that
+ * spellers do not see the spelled-out answer before submission.
+ * Follows official Scripps National Spelling Bee championship guidelines.
+ */
+export function maskWordInText(text: string, word: string): string {
+  if (!text || !word) return text || '';
+  const escaped = word.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp(`\\b${escaped}(?:s|es|ed|ing|d|ly)?\\b`, 'gi');
+  return text.replace(regex, '________');
+}
