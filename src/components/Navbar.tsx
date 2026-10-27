@@ -146,6 +146,19 @@ export const Navbar: React.FC<NavbarProps> = ({
               Analytics
             </button>
 
+            {/* US Pronunciation UAT Lab Button */}
+            <button
+              onClick={() => setCurrentTab('uat-lab')}
+              className={`px-3.5 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                currentTab === 'uat-lab'
+                  ? 'bg-gradient-to-r from-[#FF8A3D] to-[#C83E00] text-white shadow-md shadow-[#FF6A00]/30'
+                  : 'text-[#A5A5A5] hover:text-white hover:bg-white/[0.05]'
+              }`}
+            >
+              <Volume2 className="w-3.5 h-3.5 text-[#FF7A18]" />
+              Pronunciation UAT
+            </button>
+
             {/* Gemini AI Coach Chat Button */}
             {onOpenAiChat && (
               <button
@@ -276,6 +289,15 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <BookOpen className="w-4 h-4" /> Syllabus
             </button>
+            <button
+              onClick={() => {
+                setCurrentTab('uat-lab');
+                setMobileMenuOpen(false);
+              }}
+              className="flex items-center gap-2 p-2.5 rounded-xl text-xs font-bold bg-[#171717] text-white border border-white/[0.08]"
+            >
+              <Volume2 className="w-4 h-4 text-[#FF7A18]" /> UAT Audio
+            </button>
             {onOpenAiChat && (
               <button
                 onClick={() => {
@@ -285,7 +307,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 className="col-span-2 flex items-center justify-center gap-2 p-2.5 rounded-xl text-xs font-bold bg-[#FF6A00]/20 text-[#FFA05C] border border-[#FF6A00]/40"
               >
                 <Sparkles className="w-4 h-4 fill-[#FF6A00] text-[#FF6A00]" />
-                <span>Gemini AI Coach & Chat Support</span>
+                <span>AI Polymath & Spelling Support</span>
               </button>
             )}
           </div>

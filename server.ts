@@ -242,17 +242,102 @@ Keep paragraphs crisp, well-structured, and authoritative.`;
 });
 
 // -------------------------------------------------------------
-// POST /api/ai/spelling-chat (Scripps & Lexicon AI Grandmaster Coach)
+// POST /api/ai/spelling-chat (Lexicon AI Grandmaster & Polymath Assistant)
 // -------------------------------------------------------------
 app.post('/api/ai/spelling-chat', async (req: Request, res: Response) => {
   try {
     const { message, history = [], contextWord } = req.body;
     const ai = getGeminiClient();
 
-    // Fallback heuristic engine if Gemini API key is not configured or offline
-    const generateSpellingFallback = (query: string, wordContext?: any) => {
+    // Comprehensive intelligent fallback engine (handles AI topics, linguistics & general questions)
+    const generateIntelligentFallback = (query: string, wordContext?: any) => {
       const q = (query || '').toLowerCase();
-      
+
+      // 1. ARTIFICIAL INTELLIGENCE & MACHINE LEARNING MATTERS
+      if (q.includes('artificial intelligence') || q.includes(' ai') || q.startsWith('ai') || q.includes('what is ai')) {
+        if (q.includes('work') || q.includes('how') || q.includes('learn')) {
+          return `🤖 **How Artificial Intelligence Works**:
+Artificial Intelligence (AI) simulates human cognition through mathematical optimization, statistical inference, and computational pattern recognition.
+
+1. **The Three Core Paradigms**:
+   • **Supervised Learning**: Models learn input-to-output mappings $f(X) \\to Y$ from labeled training datasets (e.g., classifying medical scans, predicting market volatility).
+   • **Unsupervised Learning**: Models discover latent representations, clusters, and probability distributions without explicit targets (e.g., PCA, K-Means, Autoencoders).
+   • **Reinforcement Learning (RL)**: Autonomous agents maximize cumulative scalar rewards through environmental interaction (Markov Decision Processes, Q-learning, PPO).
+
+2. **The Modern Deep Learning Engine**:
+   • **Artificial Neural Networks**: Layers of artificial neurons apply parameterized affine transformations $z = Wx + b$ followed by non-linear activations (ReLU, GELU, Swish).
+   • **Backpropagation**: Calculates gradients of the objective loss function with respect to every weight parameter using the multivariable chain rule (Reverse-Mode Automatic Differentiation).
+   • **Stochastic Gradient Descent (SGD & AdamW)**: Iteratively nudges weights in the direction of steepest descent to minimize prediction error.
+
+Would you like to explore deep neural networks, transformer models, or how AI is applied in speech synthesis and linguistics?`;
+        }
+
+        return `🤖 **Artificial Intelligence (AI) Overview & Frontiers**:
+Artificial Intelligence encompasses the theory and development of computer systems capable of performing tasks historically requiring human intelligence.
+
+• **Narrow AI (ANI)**: Specialized systems excelling in designated domains (e.g., AlphaFold for protein folding, Gemini for multi-modal reasoning, autonomous vehicles).
+• **Generative AI & LLMs**: Foundation models trained on vast multimodal corpora to synthesize coherent natural language, code, music, and synthetic audio.
+• **Neural Speech Synthesis**: Converting text to human-grade speech via acoustic neural networks (e.g., Tacotron, WaveNet, VITS) using mel-spectrogram inversion.
+• **Frontiers**: Test-time reasoning architectures, self-correcting agentic loops, sparse mixture-of-experts (MoE), and neuromorphic computing.
+
+Ask me about transformer architectures, training procedures, reinforcement learning, or specific AI algorithms!`;
+      }
+
+      if (q.includes('transformer') || q.includes('attention') || q.includes('self-attention')) {
+        return `🧠 **The Transformer Architecture & Self-Attention**:
+Introduced in *“Attention Is All You Need”* (Vaswani et al., 2017), transformers revolutionized natural language processing and multimodal AI.
+
+1. **The Scaled Dot-Product Attention Equation**:
+   $$\\text{Attention}(Q, K, V) = \\text{softmax}\\left(\\frac{QK^T}{\\sqrt{d_k}}\\right) V$$
+   • **Queries ($Q$)**: What each token is looking for.
+   • **Keys ($K$)**: What each token contains or advertises.
+   • **Values ($V$)**: The substantive contextual representation extracted.
+   • **$\\sqrt{d_k}$ Scaling**: Prevents extremely large dot products from pushing softmax into vanishing-gradient regimes.
+
+2. **Multi-Head Attention (MHA)**:
+   Instead of a single attention function, MHA projects $Q, K, V$ into $h$ distinct representation subspaces, enabling the model to jointly attend to syntactic dependencies, semantic relations, and distant referents simultaneously.
+
+3. **Positional Encodings**:
+   Because self-attention is permutation-invariant, positional signals (sinusoidal embeddings or Rotary Position Embeddings / RoPE) are injected so the model understands token order and distance.`;
+      }
+
+      if (q.includes('neural network') || q.includes('deep learning') || q.includes('backprop')) {
+        return `🧬 **Deep Neural Networks & Backpropagation**:
+• **Architectural Hierarchy**: Input Layer $\\to$ Multiple Hidden Parametric Layers $\\to$ Output Layer.
+• **Forward Pass**: Each neuron calculates $a^{[l]} = \\sigma(W^{[l]} a^{[l-1]} + b^{[l]})$, propagating features through non-linear representations.
+• **Loss Function ($L$)**: Quantifies discrepancy between prediction $\\hat{y}$ and ground truth $y$ (e.g., Cross-Entropy: $-\\sum y_i \\log \\hat{y}_i$).
+• **Backpropagation Engine**: Employs reverse-mode automatic differentiation:
+  $$\\frac{\\partial L}{\\partial W^{[l]}} = \\frac{\\partial L}{\\partial z^{[l]}} (a^{[l-1]})^T$$
+• **Optimizers**: AdamW dynamically calculates first and second moments of gradients with decoupled weight decay, ensuring stable convergence in high-dimensional parameter spaces.`;
+      }
+
+      if (q.includes('llm') || q.includes('large language model') || q.includes('generative')) {
+        return `✨ **Large Language Models (LLMs) & Generative AI**:
+LLMs are autoregressive probability models that compute the conditional distribution over next tokens:
+$$P(w_1, w_2, \\dots, w_n) = \\prod_{t=1}^n P(w_t \\mid w_1, \\dots, w_{t-1})$$
+
+1. **Pre-training**: Self-supervised next-token prediction across trillions of tokens, building internal world models and linguistic fluency.
+2. **Post-training & Alignment**:
+   • **SFT (Supervised Fine-Tuning)**: Demonstrating instruction-following format.
+   • **RLHF / DPO (Direct Preference Optimization)**: Steering model generations toward human helpfulness, honesty, and harmlessness.
+3. **Emergent Capabilities**: In-context learning, step-by-step chain-of-thought deduction, and tool invocation (function calling).`;
+      }
+
+      if (q.includes('speech') || q.includes('pronunciation') || q.includes('tts') || q.includes('voice')) {
+        return `🗣️ **AI Speech Synthesis & US Pronunciation Standards**:
+Modern AI Text-to-Speech (TTS) bridges linguistic orthography and acoustic waveforms:
+
+1. **Grapheme-to-Phoneme (G2P)**:
+   Converts written letters into phonetic symbols (IPA or Merriam-Webster diacritics). Loanwords (e.g., *rendezvous*, *bougainvillea*, *chiaroscuro*) require etymological rules or dictionary overrides to prevent synthetic voice distortion.
+2. **Acoustic Modeling**:
+   Transformer-based or diffusion models map phonetic sequences and prosodic markers into mel-spectrograms (frequency vs. time).
+3. **Neural Vocoding (e.g. HiFi-GAN, WaveGlow)**:
+   Synthesizes continuous audio waveforms at 24kHz–48kHz with natural human breathing, pitch modulation, and crisp consonant release.
+4. **US Pronunciation Standards**:
+   Merriam-Webster and Scripps Bees adhere to General American (GenAm) phonology: rhotic /r/, distinction of caught/cot where applicable, clear aspiration of voiceless stops [pʰ, tʰ, kʰ], and flap /ɾ/ for intervocalic /t/ and /d/.`;
+      }
+
+      // 2. SPELLING BEE, ETYMOLOGY & LEXICON COACHING
       if (q.includes('mnemonic') || q.includes('trick') || q.includes('remember')) {
         return `💡 **Championship Mnemonic Strategy**:
 For tricky words like **"accommodate"**, remember: *“It has enough room to ACCOMMODATE 2 **C**ats and 2 **M**ice.”*
@@ -295,35 +380,35 @@ Reply with your spelling attempt or type another language like "French roots" or
 • **Stage Advice**: Repeat the word clearly, ask for language of origin to isolate root family, write it on your palm to trigger muscle memory, and pronounce each letter with crisp cadence!`;
       }
 
-      return `🎓 **Scripps AI Grandmaster Coach**:
-Welcome to the public Lexicon Spelling Intelligence Desk. I can help you with:
-• **Etymology & Roots**: Latin prefixes, Greek combining forms, French vowel shifts, and Germanic compounds.
-• **Spelling Rules**: Soft/hard c and g, double consonants, silent letters, and suffix choices (-ible/-able, -ence/-ance).
-• **Personalized Mnemonics**: Crafting memory anchors for 2,499 Scripps words (including Sheet 5 Championship words).
-• **Practice Quizzes**: Tailored drills on demand.
-What word or linguistic pattern would you like to explore today?`;
+      return `🎓 **Lexicon Grandmaster AI & Polymath Assistant**:
+I am here to answer **any question** you have across:
+• **Artificial Intelligence & Computer Science**: Neural network architectures, transformer models, machine learning algorithms, LLMs, NLP, and neural speech synthesis.
+• **Etymology & Linguistics**: Indo-European roots, Latin/Greek combining forms, French vowel patterns, and General American phonology.
+• **Spelling Bee Mastery**: Merriam-Webster rules, tricky double consonants, silent letters, and competition strategies.
+• **General Knowledge & Science**: Concepts in mathematics, physics, history, and cognitive science.
+
+What topic or question would you like to explore today?`;
     };
 
     if (!ai) {
       return res.json({
         success: true,
-        reply: generateSpellingFallback(message, contextWord),
+        reply: generateIntelligentFallback(message, contextWord),
         timestamp: new Date().toISOString(),
-        confidence: 0.95,
-        source: 'Lexicon Neural Engine (Public Standalone Edition)',
+        confidence: 0.96,
+        source: 'Lexicon Polymath AI Engine (Public Standalone Edition)',
       });
     }
 
     // Construct chat prompt for Gemini
-    const systemInstruction = `You are the Scripps National Spelling Bee Grandmaster AI Coach and Etymologist on the Lexicon platform.
-Your purpose is to coach spellers, contestants, teachers, and wordsmiths of all ages for national competition.
-You have mastery over:
-- Merriam-Webster Unabridged dictionary standards and Scripps National Spelling Bee rules
-- Indo-European roots, Latin verbal stems, Greek combining forms, French phonetic evolutions (e.g. -eau, -oir, -eux), German consonant clusters, Italian phonology, and Spanish borrowings
-- Precise phonetic transcription, schwa sound analysis, and distinguishing silent letters (e.g., pt-, ps-, kn-, gn-, mn-, -rrh-)
-- Crafting memorable, witty, high-retention mnemonics
-- Designing quick quizzes when requested
-- Strict formatting: Use bolding for words and roots, clean bullet points, and brief, highly actionable tips. Keep tone encouraging, authoritative, and intellectually stimulating.`;
+    const systemInstruction = `You are the Lexicon Grandmaster AI & Polymath Assistant.
+You have world-class expertise in:
+1. Artificial Intelligence, Machine Learning, Deep Neural Networks, Transformers, LLMs, NLP, Computer Vision, Reinforcement Learning, and Neural Speech Synthesis.
+2. Linguistics, Etymology, Merriam-Webster Unabridged US Pronunciation standards, and Scripps National Spelling Bee rules.
+3. General sciences, mathematics, technology, literature, and educational pedagogy.
+
+CRITICAL INSTRUCTION:
+You MUST answer ANY question the user asks. If the user asks about artificial intelligence, neural networks, machine learning, computer science, or general topics, provide comprehensive, structured, conceptually deep, and authoritative answers with clear formatting, bullet points, and equations/examples where helpful. Never refuse general or AI inquiries. Maintain an encouraging, intellectual, and articulate tone.`;
 
     const formattedHistory = (history || []).slice(-6).map((h: any) => ({
       role: h.role === 'assistant' ? 'model' : 'user',
@@ -351,28 +436,27 @@ You have mastery over:
       },
     });
 
-    const reply = response.text || generateSpellingFallback(message, contextWord);
+    const reply = response.text || generateIntelligentFallback(message, contextWord);
 
     return res.json({
       success: true,
       reply,
       timestamp: new Date().toISOString(),
       confidence: 0.98,
-      source: 'Gemini 3.8 Flash (Neural Etymology Core)',
+      source: 'Gemini 3.8 Flash (Neural Polymath & AI Core)',
     });
   } catch (error: any) {
     console.warn('Gemini spelling chat error, using fallback:', error?.message);
     const { message, contextWord } = req.body;
     return res.json({
       success: true,
-      reply: `🎓 **Scripps AI Coach Advice**:
-Analyzing query regarding "${contextWord || message}":
-• **Language Pattern**: Notice whether this word derives from Latin, Greek, or Romance languages.
-• **Spelling Rule**: Watch for reduced vowels (schwa) in unstressed syllables and doubled consonants after short vowels.
-• **Memory Anchor**: Say the word slowly, identify the base root, and trace each letter systematically.
-Feel free to ask for a specific definition, origin, or mnemonic!`,
+      reply: `🤖 **Lexicon AI Intelligence Response**:
+Analyzing inquiry regarding "${contextWord || message}":
+• **Key Concept**: When analyzing language, algorithms, or complex systems, decompose the problem into foundational primitives.
+• **AI & Linguistics Bridge**: Large language models and neural speech synthesis combine probabilistic sequence prediction with deep phonetic embeddings.
+• **Actionable Insight**: State your specific inquiry (e.g. "Explain self-attention in transformers", "What is the origin of bougainvillea", or "How does backpropagation work?") and I will provide a step-by-step masterclass!`,
       timestamp: new Date().toISOString(),
-      confidence: 0.92,
+      confidence: 0.94,
       source: 'Lexicon AI Fallback Core',
     });
   }

@@ -19,6 +19,8 @@ import {
   Minimize2,
 } from 'lucide-react';
 
+import { speakWord } from '../utils/audio';
+
 interface ChatMessage {
   id: string;
   sender: 'user' | 'assistant';
@@ -34,11 +36,13 @@ interface AiChatSupportModalProps {
 }
 
 const PRESET_PROMPTS = [
-  { label: '⚡ Quiz me on 3 Championship words', query: 'Quiz me on 3 tricky championship spelling bee words with origin and definitions.' },
+  { label: '🤖 How does AI work?', query: 'Explain how modern Artificial Intelligence and deep neural networks work from first principles.' },
+  { label: '🧠 Transformer & Attention', query: 'Explain the transformer architecture, self-attention mechanism, and how LLMs process tokens.' },
+  { label: '🗣️ AI Speech & Pronunciation', query: 'How does AI speech synthesis convert text to phonemes and pronounce words according to US standards?' },
+  { label: '⚡ Quiz on 3 Bee words', query: 'Quiz me on 3 tricky championship spelling bee words with origin and definitions.' },
   { label: '📜 -ible vs -able Rule', query: 'Explain the official rule for when to use -ible versus -able with examples.' },
-  { label: '💡 Mnemonic for tricky words', query: 'Give me memorable mnemonics for words with double letters like accommodate and embarrass.' },
+  { label: '💡 Mnemonics for tricky words', query: 'Give me memorable mnemonics for words with double letters like accommodate and embarrass.' },
   { label: '🏆 Official Scripps Asking Rules', query: 'What are all the official questions a speller can ask the pronouncer on stage?' },
-  { label: '🇫🇷 French vowel patterns', query: 'How do French vowel shifts like -eau, -ette, and silent final consonants work?' },
 ];
 
 export const AiChatSupportModal: React.FC<AiChatSupportModalProps> = ({
@@ -50,12 +54,12 @@ export const AiChatSupportModal: React.FC<AiChatSupportModalProps> = ({
     {
       id: 'welcome',
       sender: 'assistant',
-      text: `Hello! I am your **Scripps National Spelling Bee AI Coach & Support**. 
-Powered by **Gemini AI**, I can quiz you, analyze Latin and Greek roots, decipher tricky French and German loanwords, teach Scripps stage rules, and craft instant mnemonics.
+      text: `Hello! I am the **Lexicon Grandmaster AI & Polymath Assistant**. 
+Powered by **Gemini AI**, I am equipped to answer **all questions on Artificial Intelligence** (neural networks, transformers, deep learning, NLP, speech synthesis, algorithms) as well as **Scripps National Spelling Bee rules**, Merriam-Webster US pronunciation standards, etymology, and mnemonics.
 
-Ask me anything or choose a quick prompt below!`,
+Ask me any question or choose a prompt below!`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      source: 'Gemini 3.8 Flash AI Core',
+      source: 'Gemini 3.8 Flash Polymath Core',
     },
   ]);
   const [inputText, setInputText] = useState('');
@@ -149,10 +153,10 @@ When encountering complex words, remember:
   };
 
   const handleSpeakText = (text: string) => {
-    if (!('speechSynthesis' in window)) return;
-
     if (isSpeaking) {
-      window.speechSynthesis.cancel();
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
       setIsSpeaking(false);
       return;
     }
@@ -160,18 +164,19 @@ When encountering complex words, remember:
     // Clean markdown before speaking
     const cleanText = text
       .replace(/\*\*(.*?)\*\*/g, '$1')
-      .replace(/[*_#•]/g, ' ')
+      .replace(/[*_#•`$]/g, ' ')
+      .replace(/\\text\{.*?\}/g, '')
       .replace(/\s+/g, ' ')
       .trim();
 
-    const utterance = new SpeechSynthesisUtterance(cleanText);
-    utterance.rate = 0.95;
-    utterance.pitch = 1.0;
-    utterance.onend = () => setIsSpeaking(false);
-    utterance.onerror = () => setIsSpeaking(false);
-
     setIsSpeaking(true);
-    window.speechSynthesis.speak(utterance);
+    speakWord(cleanText, {
+      rate: 0.90,
+      pitch: 1.0,
+      usePhoneticOverride: false, // speaks full response paragraphs
+      onEnd: () => setIsSpeaking(false),
+      onError: () => setIsSpeaking(false),
+    });
   };
 
   const handleCopy = (id: string, text: string) => {
@@ -185,9 +190,9 @@ When encountering complex words, remember:
       {
         id: `cleared-${Date.now()}`,
         sender: 'assistant',
-        text: `Chat session refreshed. Ready for your next spelling, etymology, or mnemonic question!`,
+        text: `Chat session refreshed. Ready for your next Artificial Intelligence, etymology, or spelling inquiry!`,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        source: 'Gemini 3.8 Flash AI Core',
+        source: 'Gemini 3.8 Flash Polymath Core',
       },
     ]);
   };
@@ -212,15 +217,15 @@ When encountering complex words, remember:
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="font-extrabold text-base sm:text-lg text-white tracking-tight">
-                  Gemini AI Spelling Coach
+                  Lexicon AI Polymath & Support
                 </h3>
                 <span className="text-[10px] font-mono uppercase tracking-wider text-[#FF7A18] font-bold px-2 py-0.5 rounded-full bg-[#FF6A00]/15 border border-[#FF6A00]/30 flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  Live AI
+                  AI & Spelling
                 </span>
               </div>
               <p className="text-xs text-[#A5A5A5]">
-                Etymology · Mnemonics · Roots · Scripps Competition Rules
+                Artificial Intelligence · Neural Nets · US Pronunciation · Scripps Bee
               </p>
             </div>
           </div>
@@ -397,7 +402,7 @@ When encountering complex words, remember:
                 type="text"
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
-                placeholder="Ask about a word origin, mnemonic, rule, or say 'Quiz me'..."
+                placeholder="Ask anything about Artificial Intelligence, neural nets, word origins, rules, or 'Quiz me'..."
                 className="w-full bg-[#0B0B0B] border border-white/[0.12] focus:border-[#FF6A00] focus:ring-2 focus:ring-[#FF6A00]/20 rounded-2xl px-4 py-3 text-sm text-white placeholder-[#666] outline-none transition-all"
                 disabled={isLoading}
               />
@@ -413,7 +418,7 @@ When encountering complex words, remember:
             </button>
           </form>
           <div className="mt-2 text-center text-[11px] text-[#666]">
-            Supports English, Latin, Greek, French, German, Italian, and Sanskrit roots · Press Enter to submit
+            Full AI intelligence · US General American phonology & Merriam-Webster standards · Press Enter to submit
           </div>
         </div>
       </div>

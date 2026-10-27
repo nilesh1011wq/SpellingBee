@@ -12,6 +12,7 @@ import { FastTrackModal } from './components/FastTrackModal';
 import { LandingPage } from './components/landing/LandingPage';
 import { AiChatSupportModal } from './components/AiChatSupportModal';
 import { FloatingAiChatTrigger } from './components/FloatingAiChatTrigger';
+import { PronunciationUatLab } from './components/PronunciationUatLab';
 
 import {
   SpellingWord,
@@ -520,6 +521,18 @@ export default function App() {
             onCreateCompetitionSet={handleCreateCompetitionSet}
             onClose={() => setCurrentTab('dashboard')}
             onStartSetPractice={handleStartSetPractice}
+          />
+        )}
+
+        {currentTab === 'uat-lab' && (
+          <PronunciationUatLab
+            words={words}
+            profile={profile}
+            onOpenAiChatWithWord={(word) => {
+              setAiChatContextWord(word);
+              setIsAiChatOpen(true);
+            }}
+            onExit={() => setCurrentTab('dashboard')}
           />
         )}
       </main>

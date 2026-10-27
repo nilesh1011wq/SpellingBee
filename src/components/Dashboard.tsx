@@ -529,6 +529,39 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </button>
             </div>
           </div>
+
+          {/* US Pronunciation Standards & UAT Acceptance Lab Card */}
+          <div className="bg-[#151515] text-white p-6 rounded-3xl border border-white/[0.1] shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#FF8A3D] to-[#C83E00] flex items-center justify-center text-white shrink-0 shadow-md shadow-[#FF6A00]/30">
+                <Volume2 className="w-6 h-6" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="text-xs font-mono font-bold uppercase tracking-wider text-[#FF7A18]">
+                    US Standard Verification
+                  </span>
+                  <span className="text-[10px] font-mono bg-white/[0.1] text-[#A5A5A5] px-2 py-0.5 rounded-full">
+                    Merriam-Webster
+                  </span>
+                </div>
+                <h4 className="text-lg font-bold text-white tracking-tight">
+                  Pronunciation UAT Testing Studio
+                </h4>
+                <p className="text-xs text-[#A5A5A5] max-w-xl">
+                  Audited for thousands of concurrent spellers. Verify word-by-word against official Merriam-Webster & Scripps Bee US pronunciation standards with syllable breakdowns and voice testing.
+                </p>
+              </div>
+            </div>
+
+            <button
+              onClick={() => onNavigateTab('uat-lab')}
+              className="px-5 py-3 rounded-xl bg-gradient-to-r from-[#FF8A3D] via-[#FF6A00] to-[#C83E00] text-white font-bold text-xs shadow-md shadow-[#FF6A00]/30 hover:scale-105 active:scale-95 transition-all shrink-0 flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <span>Launch UAT Studio</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Right Col: Word of the Day + Quick Library + Daily Challenge */}

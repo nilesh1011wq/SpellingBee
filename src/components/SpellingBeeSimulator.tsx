@@ -181,17 +181,23 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
     return () => clearTimeout(timer);
   }, [wordIndex, isConfiguring, currentWord]);
 
-  // Host inquiry buttons
+  // Host inquiry buttons (US Standard Merriam-Webster)
   const askRepeat = () => {
     if (!currentWord) return;
-    setHostDialogue(`"The pronouncer repeats the word. Listen carefully."`);
-    speakWord(currentWord.word, { rate: profile.speechRate });
+    setHostDialogue(`"The pronouncer repeats the word according to General American US standard. Listen carefully."`);
+    speakWord(currentWord.word, { mode: 'standard', rate: profile.speechRate });
   };
 
   const askSlowPronunciation = () => {
     if (!currentWord) return;
-    setHostDialogue(`"The pronouncer repeats the word slowly. Listen carefully."`);
-    speakWord(currentWord.word, { rate: 0.65 });
+    setHostDialogue(`"The pronouncer enunciates slowly at 0.65x speed. Listen carefully."`);
+    speakWord(currentWord.word, { mode: 'slow' });
+  };
+
+  const askSyllables = () => {
+    if (!currentWord) return;
+    setHostDialogue(`"The pronouncer segments each syllable clearly. Listen carefully."`);
+    speakWord(currentWord.word, { mode: 'syllabic' });
   };
 
   const askDefinition = () => {
@@ -710,20 +716,27 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
         </div>
 
         {/* Pronounce Again Prominent */}
-        <div className="flex items-center justify-center gap-3 my-4">
+        <div className="flex flex-wrap items-center justify-center gap-3 my-4">
           <button
             onClick={askRepeat}
-            className="px-6 py-3 bg-amber-500 hover:bg-amber-600 active:scale-95 text-white font-bold rounded-2xl shadow-md shadow-amber-500/25 flex items-center gap-2 transition-all cursor-pointer"
+            className="px-5 py-3 bg-amber-500 hover:bg-amber-600 active:scale-95 text-white font-bold rounded-2xl shadow-md shadow-amber-500/25 flex items-center gap-2 transition-all cursor-pointer text-xs sm:text-sm"
           >
             <Volume2 className="w-5 h-5 animate-pulse" />
-            <span>Pronounce Word</span>
+            <span>Pronounce (US Standard)</span>
           </button>
           <button
             onClick={askSlowPronunciation}
-            className="px-4 py-3 bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold rounded-2xl flex items-center gap-1.5 transition-colors text-xs sm:text-sm"
+            className="px-4 py-3 bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold rounded-2xl flex items-center gap-1.5 transition-colors text-xs sm:text-sm cursor-pointer"
           >
             <Volume1 className="w-4 h-4 text-amber-700" />
             <span>Slowly</span>
+          </button>
+          <button
+            onClick={askSyllables}
+            className="px-4 py-3 bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold rounded-2xl flex items-center gap-1.5 transition-colors text-xs sm:text-sm cursor-pointer"
+          >
+            <Volume2 className="w-4 h-4 text-amber-700" />
+            <span>Syllables</span>
           </button>
         </div>
 

@@ -20,9 +20,17 @@ import {
   Zap,
   SkipForward,
   Keyboard,
+  Layers,
 } from 'lucide-react';
 import { SpellingWord, UserProfile } from '../types/spelling';
-import { speakWord, speakSpelling, soundEffects, VoiceSpeller, isSpeechRecognitionSupported } from '../utils/audio';
+import {
+  speakWord,
+  speakSpelling,
+  soundEffects,
+  VoiceSpeller,
+  isSpeechRecognitionSupported,
+  getUsPronunciationInfo,
+} from '../utils/audio';
 
 interface PracticeArenaProps {
   words: SpellingWord[];
@@ -200,9 +208,12 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     }
   };
 
-  const handleSpeakWord = (slow: boolean = false) => {
+  const handleSpeakWord = (mode: 'standard' | 'slow' | 'syllabic' = 'standard') => {
     if (!currentWord) return;
-    speakWord(currentWord.word, { rate: slow ? 0.65 : profile.speechRate });
+    speakWord(currentWord.word, {
+      mode,
+      rate: mode === 'slow' ? 0.65 : mode === 'syllabic' ? 0.60 : profile.speechRate,
+    });
   };
 
   const handleSkipWord = () => {
@@ -335,7 +346,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
       // 2. Audio replay shortcut: Ctrl+Space or Alt+P
       if ((e.ctrlKey && e.code === 'Space') || (e.altKey && (e.key === 'p' || e.key === 'P'))) {
         e.preventDefault();
-        handleSpeakWord(false);
+        handleSpeakWord('standard');
         return;
       }
 
@@ -544,22 +555,42 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
         
         {/* Audio Center Stage */}
         <div className="text-center py-4">
-          <div className="inline-flex items-center justify-center p-3 bg-amber-50 rounded-2xl border border-amber-200 mb-4">
+          <div className="inline-flex flex-wrap items-center justify-center gap-2 p-2.5 bg-amber-50 rounded-2xl border border-amber-200 mb-3">
             <button
-              onClick={() => handleSpeakWord(false)}
-              className="px-5 py-3 bg-amber-500 hover:bg-amber-600 active:scale-95 text-white rounded-xl font-bold shadow-md shadow-amber-500/25 flex items-center gap-2.5 transition-all text-base sm:text-lg"
+              onClick={() => handleSpeakWord('standard')}
+              className="px-5 py-3 bg-amber-500 hover:bg-amber-600 active:scale-95 text-white rounded-xl font-bold shadow-md shadow-amber-500/25 flex items-center gap-2.5 transition-all text-sm sm:text-base cursor-pointer"
             >
-              <Volume2 className="w-6 h-6 animate-pulse" />
-              Listen to Word
+              <Volume2 className="w-5 h-5 animate-pulse" />
+              Listen (US Standard)
             </button>
             <button
-              onClick={() => handleSpeakWord(true)}
-              className="ml-2 px-3.5 py-3 bg-amber-100 hover:bg-amber-200 text-amber-900 rounded-xl font-semibold flex items-center gap-1.5 transition-colors text-sm"
-              title="Speak very slowly"
+              onClick={() => handleSpeakWord('slow')}
+              className="px-3.5 py-3 bg-amber-100 hover:bg-amber-200 text-amber-900 rounded-xl font-semibold flex items-center gap-1.5 transition-colors text-sm cursor-pointer"
+              title="Scripps Bee official slow enunciation"
             >
               <Volume1 className="w-4 h-4 text-amber-700" />
-              Slow
+              Slow Enunciation
             </button>
+            <button
+              onClick={() => handleSpeakWord('syllabic')}
+              className="px-3.5 py-3 bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 rounded-xl font-semibold flex items-center gap-1.5 transition-colors text-sm cursor-pointer"
+              title="Pronounce with distinct syllable pauses"
+            >
+              <Layers className="w-4 h-4 text-amber-700" />
+              Syllables
+            </button>
+          </div>
+
+          {/* US Phonetic Guide pill */}
+          <div className="flex flex-wrap items-center justify-center gap-2 mb-2 text-xs font-mono text-slate-500">
+            <span className="text-amber-800 font-bold">MW Diacritic:</span>
+            <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-semibold border border-slate-200">
+              {getUsPronunciationInfo(currentWord.word, currentWord.diacritic).respelling}
+            </span>
+            <span className="text-slate-400">•</span>
+            <span className="text-slate-600">
+              {getUsPronunciationInfo(currentWord.word, currentWord.diacritic).syllablesJoined}
+            </span>
           </div>
 
           {/* Hidden Word Display (Letter Placeholder Bubbles) */}
