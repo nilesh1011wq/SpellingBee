@@ -16,7 +16,8 @@ import {
   Check,
 } from 'lucide-react';
 import { SpellingWord, UserWordProgress, Difficulty } from '../types/spelling';
-import { speakWord, speakSpelling } from '../utils/audio';
+import { speakWord, speakSpelling, getUsPronunciationInfo } from '../utils/audio';
+import { WordPronunciationButton } from './WordPronunciationButton';
 
 interface WordLibraryProps {
   words: SpellingWord[];
@@ -365,27 +366,30 @@ export const WordLibrary: React.FC<WordLibraryProps> = ({
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-start justify-between gap-2">
                   <div>
                     <h3 className="text-xl font-bold font-display text-slate-900 group-hover:text-amber-600 transition-colors">
                       {word.word}
                     </h3>
-                    <span className="text-xs font-mono text-slate-500">
-                      [{word.diacritic}]
-                    </span>
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      <span className="text-xs font-mono text-slate-500">
+                        [{word.diacritic}]
+                      </span>
+                      <span className="text-slate-300">•</span>
+                      <span className="text-[11px] font-mono text-amber-800 font-semibold bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200/60">
+                        {getUsPronunciationInfo(word.word, word.diacritic).syllablesJoined}
+                      </span>
+                    </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      speakWord(word.word);
-                    }}
-                    className="p-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 transition-colors"
-                    title="Pronounce word"
-                  >
-                    <Volume2 className="w-4 h-4" />
-                  </button>
+                  {/* Dedicated Word Pronunciation Speaker Button (Normal + Slow) */}
+                  <WordPronunciationButton
+                    word={word.word}
+                    diacritic={word.diacritic}
+                    size="xs"
+                    showSlow={true}
+                    showCounter={true}
+                  />
                 </div>
 
                 <p className="text-xs text-slate-600 line-clamp-2 mt-2 leading-relaxed">

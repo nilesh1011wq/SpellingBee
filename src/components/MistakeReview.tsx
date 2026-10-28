@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { SpellingWord, UserWordProgress } from '../types/spelling';
 import { speakWord } from '../utils/audio';
+import { WordPronunciationButton } from './WordPronunciationButton';
 
 interface MistakeReviewProps {
   words: SpellingWord[];
@@ -200,12 +201,13 @@ export const MistakeReview: React.FC<MistakeReviewProps> = ({
                             [{word.diacritic}] · {word.pos}
                           </span>
                         </div>
-                        <button
-                          onClick={() => speakWord(word.word)}
-                          className="p-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 transition-colors"
-                        >
-                          <Volume2 className="w-4 h-4" />
-                        </button>
+                        <WordPronunciationButton
+                          word={word.word}
+                          diacritic={word.diacritic}
+                          size="xs"
+                          showSlow={true}
+                          showCounter={true}
+                        />
                       </div>
 
                       <p className="text-xs text-slate-600 mt-2 line-clamp-2">
@@ -273,9 +275,18 @@ export const MistakeReview: React.FC<MistakeReviewProps> = ({
                       <span>Next review: {new Date(p.nextReviewDate).toLocaleDateString()}</span>
                     </div>
 
-                    <h3 className="text-xl font-bold font-display text-slate-900">
-                      {word.word}
-                    </h3>
+                    <div className="flex items-center justify-between gap-2 mt-1">
+                      <h3 className="text-xl font-bold font-display text-slate-900">
+                        {word.word}
+                      </h3>
+                      <WordPronunciationButton
+                        word={word.word}
+                        diacritic={word.diacritic}
+                        size="xs"
+                        showSlow={true}
+                        showCounter={true}
+                      />
+                    </div>
                     <p className="text-xs text-slate-600 mt-1">{word.definition}</p>
                   </div>
 
@@ -307,12 +318,13 @@ export const MistakeReview: React.FC<MistakeReviewProps> = ({
                 <h4 className="text-base font-bold text-slate-900 mt-1">{word.word}</h4>
                 <span className="text-[11px] text-slate-500">[{word.diacritic}]</span>
               </div>
-              <button
-                onClick={() => speakWord(word.word)}
-                className="p-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700"
-              >
-                <Volume2 className="w-4 h-4" />
-              </button>
+              <WordPronunciationButton
+                word={word.word}
+                diacritic={word.diacritic}
+                size="xs"
+                showSlow={true}
+                showCounter={true}
+              />
             </div>
           ))}
         </div>

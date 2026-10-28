@@ -31,6 +31,7 @@ import {
   DEFAULT_FAST_TRACK,
 } from '../utils/storage';
 import { speakWord } from '../utils/audio';
+import { WordPronunciationButton } from './WordPronunciationButton';
 
 interface DashboardProps {
   profile: UserProfile;
@@ -362,7 +363,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             {masteredCount}
           </div>
           <span className="text-[11px] text-slate-500 mt-0.5 block">
-            ⭐ 6-stage SRS
+            <strong className="text-slate-700">{words.length - masteredCount}</strong> remaining of {words.length}
           </span>
         </div>
 
@@ -546,10 +547,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   </span>
                 </div>
                 <h4 className="text-lg font-bold text-white tracking-tight">
-                  Pronunciation UAT Testing Studio
+                  Dedicated Word Pronunciation Studio
                 </h4>
                 <p className="text-xs text-[#A5A5A5] max-w-xl">
-                  Audited for thousands of concurrent spellers. Verify word-by-word against official Merriam-Webster & Scripps Bee US pronunciation standards with syllable breakdowns and voice testing.
+                  Audited for championship preparation. Hear and learn every single word in the existing database with standard US speed, 0.65x slow enunciation, and syllable breakdowns.
                 </p>
               </div>
             </div>
@@ -558,7 +559,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               onClick={() => onNavigateTab('uat-lab')}
               className="px-5 py-3 rounded-xl bg-gradient-to-r from-[#FF8A3D] via-[#FF6A00] to-[#C83E00] text-white font-bold text-xs shadow-md shadow-[#FF6A00]/30 hover:scale-105 active:scale-95 transition-all shrink-0 flex items-center justify-center gap-2 cursor-pointer"
             >
-              <span>Launch UAT Studio</span>
+              <span>Open Pronunciation Studio</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
@@ -578,7 +579,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </span>
             </div>
 
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-2xl font-display font-bold text-slate-900">
                   {wordOfTheDay.word}
@@ -587,13 +588,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   [{wordOfTheDay.diacritic}] · {wordOfTheDay.pos}
                 </span>
               </div>
-              <button
-                onClick={() => speakWord(wordOfTheDay.word)}
-                className="p-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 transition-colors"
-                title="Hear word"
-              >
-                <Volume2 className="w-5 h-5" />
-              </button>
+              <WordPronunciationButton
+                word={wordOfTheDay.word}
+                diacritic={wordOfTheDay.diacritic}
+                size="sm"
+                showSlow={true}
+                showCounter={true}
+              />
             </div>
 
             <p className="text-xs text-slate-600 mt-3 line-clamp-2 leading-relaxed">

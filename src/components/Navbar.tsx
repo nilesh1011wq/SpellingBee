@@ -146,7 +146,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               Analytics
             </button>
 
-            {/* US Pronunciation UAT Lab Button */}
+            {/* Word Pronunciation Studio Button */}
             <button
               onClick={() => setCurrentTab('uat-lab')}
               className={`px-3.5 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
@@ -156,7 +156,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               }`}
             >
               <Volume2 className="w-3.5 h-3.5 text-[#FF7A18]" />
-              Pronunciation UAT
+              Word Pronunciation
             </button>
 
             {/* Gemini AI Coach Chat Button */}
@@ -296,7 +296,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               }}
               className="flex items-center gap-2 p-2.5 rounded-xl text-xs font-bold bg-[#171717] text-white border border-white/[0.08]"
             >
-              <Volume2 className="w-4 h-4 text-[#FF7A18]" /> UAT Audio
+              <Volume2 className="w-4 h-4 text-[#FF7A18]" /> Pronunciation
             </button>
             {onOpenAiChat && (
               <button

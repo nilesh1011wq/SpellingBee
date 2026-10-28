@@ -2,6 +2,7 @@ import React from 'react';
 import { Volume2, Sparkles, BookOpen, Layers } from 'lucide-react';
 import { SpellingWord, UserWordProgress } from '../types/spelling';
 import { speakWord } from '../utils/audio';
+import { WordPronunciationButton } from './WordPronunciationButton';
 
 interface WordCardProps {
   word: SpellingWord;
@@ -31,11 +32,6 @@ export const WordCard: React.FC<WordCardProps> = ({
     }
   };
 
-  const handleSpeak = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    speakWord(word.word);
-  };
-
   return (
     <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition-all flex flex-col justify-between group">
       <div>
@@ -63,7 +59,7 @@ export const WordCard: React.FC<WordCardProps> = ({
         </div>
 
         {/* Word and Audio button */}
-        <div className="flex items-center justify-between gap-3 mb-2">
+        <div className="flex items-start justify-between gap-3 mb-2">
           <div>
             <h3 className="text-xl font-bold text-slate-900 tracking-tight group-hover:text-amber-600 transition-colors">
               {showSpelling ? word.word : '••••••••'}
@@ -73,13 +69,13 @@ export const WordCard: React.FC<WordCardProps> = ({
             </span>
           </div>
 
-          <button
-            onClick={handleSpeak}
-            className="w-9 h-9 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 flex items-center justify-center transition-colors shadow-xs"
-            title="Listen to pronunciation"
-          >
-            <Volume2 className="w-4 h-4" />
-          </button>
+          <WordPronunciationButton
+            word={word.word}
+            diacritic={word.diacritic}
+            size="xs"
+            showSlow={true}
+            showCounter={true}
+          />
         </div>
 
         {/* Definition */}

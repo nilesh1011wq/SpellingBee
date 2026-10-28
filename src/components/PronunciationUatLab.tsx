@@ -245,17 +245,17 @@ export const PronunciationUatLab: React.FC<PronunciationUatLabProps> = ({
             <div className="flex flex-wrap items-center gap-2.5 mb-2">
               <span className="px-3 py-1 rounded-full text-xs font-mono font-bold uppercase tracking-wider bg-[#FF6A00]/15 text-[#FFA05C] border border-[#FF6A00]/30 flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#FF7A18]" />
-                US Standard UAT Audio Lab
+                Official Word Pronunciation Studio
               </span>
               <span className="text-xs text-[#A5A5A5] font-mono">
-                Merriam-Webster & Scripps Bee Standards
+                Merriam-Webster & Scripps Bee US Standards
               </span>
             </div>
             <h1 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
-              Pronunciation Verification Studio
+              Spelling Bee Word Pronunciation Feature
             </h1>
             <p className="text-sm sm:text-base text-[#A5A5A5] mt-2 max-w-2xl leading-relaxed">
-              Word-by-word auditory acceptance testing engine. Audited for thousands of concurrent spellers and judges across the United States. Features Merriam-Webster phonetic overrides, syllabic separation, and General American speech synthesis.
+              Listen to and learn every word in your championship word list. Play clear standard American English pronunciation, re-listen as many times as needed, hear slow enunciation without audio distortion, and inspect syllable breaks.
             </p>
           </div>
 
