@@ -10,7 +10,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json({ limit: '10mb' }));
 
@@ -600,6 +600,11 @@ app.post('/api/ai/scenario-stress-test', async (req: Request, res: Response) => 
   }
 });
 
+// Health check endpoint for Render and load balancers
+app.get('/healthz', (_req: Request, res: Response) => {
+  res.status(200).json({ status: 'ok' });
+});
+
 // Initialize Vite middleware for development
 async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
@@ -618,7 +623,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Stratum Financial Intelligence Terminal running on http://localhost:${PORT}`);
+    console.log(`Server listening on http://0.0.0.0:${PORT}`);
   });
 }
 
