@@ -17,6 +17,9 @@ import {
   ArrowRight,
   Shield,
   Volume1,
+  Cloud,
+  LogIn,
+  ShieldCheck,
 } from 'lucide-react';
 import { SpellingWord, UserProfile, BeeMode, Difficulty } from '../types/spelling';
 import { speakWord, soundEffects, VoiceSpeller, isSpeechRecognitionSupported, maskWordInText } from '../utils/audio';
@@ -24,6 +27,17 @@ import { speakWord, soundEffects, VoiceSpeller, isSpeechRecognitionSupported, ma
 interface SpellingBeeSimulatorProps {
   allWords: SpellingWord[];
   profile: UserProfile;
+  stageLabel?: string;
+  defaultTimerSeconds?: number;
+  cloudUserEmail?: string | null;
+  isAdmin?: boolean;
+  onSignInWithGoogle?: () => void;
+  onWordAttempted?: (attempt: {
+    word: SpellingWord;
+    userSpelling: string;
+    isCorrect: boolean;
+    timeMs: number;
+  }) => void;
   onFinishBee: (record: {
     mode: 'bee';
     totalWords: number;
@@ -44,13 +58,22 @@ interface SpellingBeeSimulatorProps {
 export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
   allWords,
   profile,
+  stageLabel,
+  defaultTimerSeconds = 45,
+  cloudUserEmail,
+  isAdmin = false,
+  onSignInWithGoogle,
+  onWordAttempted,
   onFinishBee,
   onExit,
 }) => {
   // Configuration state
   const [beeMode, setBeeMode] = useState<BeeMode>('competition');
-  const [selectedDifficulty, setSelectedDifficulty] = useState<Difficulty>('advanced');
-  const [timerDuration, setTimerDuration] = useState<number>(45); // seconds
+  const [selectedDifficulty, setSelectedDifficulty] = useState<Difficulty | 'all'>(
+    stageLabel ? 'all' : 'advanced'
+  );
+  const [stageWordCount, setStageWordCount] = useState<number>(stageLabel ? 25 : 15);
+  const [timerDuration, setTimerDuration] = useState<number>(defaultTimerSeconds); // seconds
   const [isConfiguring, setIsConfiguring] = useState(true);
 
   // Active Bee state
@@ -131,6 +154,20 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
   const handleTimeExpired = () => {
     if (!currentWord || isSubmitted) return;
     soundEffects.playBeeBell();
+    const timeSpent = timerDuration * 1000;
+    const record = {
+      word: currentWord.word,
+      userSpelling: '[timeout]',
+      isCorrect: false,
+      timeMs: timeSpent,
+    };
+    setResults((prev) => [...prev, record]);
+    onWordAttempted?.({
+      word: currentWord,
+      userSpelling: '[timeout]',
+      isCorrect: false,
+      timeMs: timeSpent,
+    });
     setIsSubmitted(true);
     setIsEliminated(true);
     setHostDialogue(`Time is up! The correct spelling was ${currentWord.word.toUpperCase()}.`);
@@ -141,12 +178,15 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
 
   const startBee = () => {
     // Filter words according to configuration
-    let pool = allWords.filter((w) => w.difficulty === selectedDifficulty);
-    if (pool.length < 15) {
+    let pool =
+      selectedDifficulty === 'all'
+        ? allWords
+        : allWords.filter((w) => w.difficulty === selectedDifficulty);
+    if (pool.length < Math.min(15, stageWordCount)) {
       pool = allWords;
     }
     // Shuffle pool
-    const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 15);
+    const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, stageWordCount);
     setActiveBeeWords(shuffled);
     setWordIndex(0);
     setRoundNumber(1);
@@ -338,6 +378,12 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
       timeMs: timeSpent,
     };
     setResults((prev) => [...prev, record]);
+    onWordAttempted?.({
+      word: currentWord,
+      userSpelling: cleanInput,
+      isCorrect: correct,
+      timeMs: timeSpent,
+    });
 
     if (correct) {
       if (profile.soundEnabled) soundEffects.playCorrectSound();
@@ -404,15 +450,44 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
           <div className="w-16 h-16 mx-auto bg-amber-500 text-white rounded-3xl flex items-center justify-center shadow-lg shadow-amber-500/30 mb-3">
             <Trophy className="w-8 h-8" />
           </div>
-          <h1 className="text-3xl font-display font-bold text-slate-900">
-            Official Spelling Bee Simulator
+          <h1 className="text-3xl font-display font-bold text-white">
+            {stageLabel || 'Official Spelling Bee Simulator'}
           </h1>
-          <p className="text-sm text-slate-600 mt-1 max-w-md mx-auto">
-            Experience the real Scripps stage atmosphere! Step up to the microphone, ask the pronouncer questions, and spell under official bee conditions.
+          <p className="text-sm text-[#B5B5B5] mt-1 max-w-md mx-auto">
+            {stageLabel
+              ? `Active Word Pool: ${allWords.length.toLocaleString()} official words. Step up to the microphone, ask the pronouncer questions, and spell under official bee conditions.`
+              : 'Experience the real Scripps stage atmosphere! Step up to the microphone, ask the pronouncer questions, and spell under official bee conditions.'}
           </p>
+          {/* Auto-Save & Personalized Account Pill */}
+          <div className="mt-4 inline-flex flex-wrap items-center justify-center gap-2">
+            {cloudUserEmail ? (
+              <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-xs font-semibold">
+                {isAdmin ? (
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#FFA05C]" />
+                ) : (
+                  <Cloud className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  Auto-Saving to Cloud · {cloudUserEmail}
+                  {isAdmin ? ' (Admin)' : ' (Personal)'}
+                </span>
+              </span>
+            ) : (
+              onSignInWithGoogle && (
+                <button
+                  type="button"
+                  onClick={onSignInWithGoogle}
+                  className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white text-slate-900 hover:bg-amber-50 text-xs font-bold shadow-sm transition-all cursor-pointer"
+                >
+                  <LogIn className="w-3.5 h-3.5 text-[#FF6A00]" />
+                  <span>Sign in with Google for Personal Cloud Auto-Save</span>
+                </button>
+              )
+            )}
+          </div>
         </div>
 
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-amber-200/90 shadow-md space-y-6">
+        <div className="bg-white text-slate-900 rounded-3xl p-6 sm:p-8 border border-amber-200/90 shadow-md space-y-6">
           {/* Select Mode */}
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
@@ -498,8 +573,8 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
               2. Round Difficulty Tier
             </label>
-            <div className="grid grid-cols-4 gap-2">
-              {(['beginner', 'intermediate', 'advanced', 'expert'] as Difficulty[]).map((d) => (
+            <div className="grid grid-cols-5 gap-2">
+              {(['all', 'beginner', 'intermediate', 'advanced', 'expert'] as const).map((d) => (
                 <button
                   key={d}
                   type="button"
@@ -510,7 +585,30 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
                       : 'border-slate-200 hover:border-slate-300 text-slate-700'
                   }`}
                 >
-                  {d}
+                  {d === 'all' ? 'All Tiers' : d}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Stage Word Count */}
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+              3. Stage Round Length
+            </label>
+            <div className="grid grid-cols-4 gap-2">
+              {[15, 25, 50, 100].map((count) => (
+                <button
+                  key={count}
+                  type="button"
+                  onClick={() => setStageWordCount(count)}
+                  className={`py-2 px-2 rounded-xl text-xs font-bold border-2 transition-all cursor-pointer ${
+                    stageWordCount === count
+                      ? 'border-amber-500 bg-amber-50 text-amber-800'
+                      : 'border-slate-200 hover:border-slate-300 text-slate-700'
+                  }`}
+                >
+                  {count} Words
                 </button>
               ))}
             </div>
@@ -562,14 +660,14 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
         <div className="w-24 h-24 mx-auto bg-gradient-to-tr from-amber-400 to-yellow-300 rounded-3xl flex items-center justify-center text-5xl shadow-xl shadow-amber-500/40 mb-6">
           🏆
         </div>
-        <span className="text-xs font-bold tracking-widest text-amber-700 uppercase">
+        <span className="text-xs font-bold tracking-widest text-amber-400 uppercase">
           Scripps Simulator Champion
         </span>
-        <h1 className="text-3xl sm:text-4xl font-display font-extrabold text-slate-900 mt-1">
+        <h1 className="text-3xl sm:text-4xl font-display font-extrabold text-white mt-1">
           Incredible Victory, {profile.name || 'Champion'}! 🎉
         </h1>
-        <p className="text-base text-slate-600 mt-2 max-w-lg mx-auto">
-          You mastered all 15 competition words without elimination and took home the championship trophy!
+        <p className="text-base text-[#B5B5B5] mt-2 max-w-lg mx-auto">
+          You mastered all {activeBeeWords.length} competition words without elimination and took home the championship trophy!
         </p>
 
         {/* Certificate Card */}
@@ -586,7 +684,7 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
           <div className="mt-4 pt-3 border-t border-amber-200 flex justify-around text-xs font-semibold text-slate-700">
             <div>
               <span className="text-slate-400 block text-[10px]">Words</span>
-              15 / 15
+              {activeBeeWords.length} / {activeBeeWords.length}
             </div>
             <div>
               <span className="text-slate-400 block text-[10px]">Accuracy</span>
@@ -616,10 +714,10 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
         <div className="w-20 h-20 mx-auto bg-amber-100 rounded-3xl flex items-center justify-center text-4xl mb-4 border border-amber-300">
           🔔
         </div>
-        <h2 className="text-2xl sm:text-3xl font-display font-bold text-slate-900">
+        <h2 className="text-2xl sm:text-3xl font-display font-bold text-white">
           The Bell Has Rung!
         </h2>
-        <p className="text-sm text-slate-600 mt-2">
+        <p className="text-sm text-[#B5B5B5] mt-2">
           "That was a great round, {profile.name || 'Champion'}! Even the greatest national champions miss words when they stretch their skills."
         </p>
 
@@ -666,12 +764,19 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
             R{roundNumber}
           </div>
           <div>
-            <h2 className="text-base sm:text-lg font-bold text-slate-900">
+            <h2 className="text-base sm:text-lg font-bold text-white">
               Round {roundNumber} · Word {wordIndex + 1} of {activeBeeWords.length}
             </h2>
-            <span className="text-xs text-slate-500 capitalize">
-              {beeMode.replace('-', ' ')} Bee ({selectedDifficulty})
-            </span>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[#A5A5A5] capitalize">
+              <span>{beeMode.replace('-', ' ')} Bee ({selectedDifficulty === 'all' ? 'All Tiers' : selectedDifficulty})</span>
+              {cloudUserEmail ? (
+                <span className="normal-case inline-flex items-center gap-1 text-emerald-400 font-semibold">
+                  · <Cloud className="w-3 h-3" /> Auto-Saving ({cloudUserEmail})
+                </span>
+              ) : (
+                <span className="normal-case text-amber-400">· Local Auto-Save</span>
+              )}
+            </div>
           </div>
         </div>
 
@@ -691,14 +796,14 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
 
         <button
           onClick={onExit}
-          className="text-xs font-semibold text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg border border-slate-200"
+          className="text-xs font-semibold text-white/80 hover:text-white px-3 py-1.5 rounded-lg border border-white/15 hover:bg-white/10 cursor-pointer"
         >
           Exit Bee
         </button>
       </div>
 
       {/* Host Stage Card */}
-      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-amber-200/90 shadow-md">
+      <div className="bg-white text-slate-900 rounded-3xl p-6 sm:p-8 border border-amber-200/90 shadow-md">
         
         {/* Host Avatar & Spoken Dialogue */}
         <div className="flex items-start gap-4 mb-6 p-4 bg-amber-50/70 rounded-2xl border border-amber-200/80">

@@ -16,6 +16,15 @@ import {
   BarChart,
   Brain,
   Edit3,
+  Users,
+  LogIn,
+  RefreshCw,
+  Crown,
+  Settings,
+  Check,
+  Clock,
+  UserCheck,
+  UserX,
 } from 'lucide-react';
 import {
   SpellingWord,
@@ -24,6 +33,16 @@ import {
   CompetitionSet,
   Difficulty,
 } from '../types/spelling';
+import {
+  ApprovalStatus,
+  CloudUserAccount,
+  GlobalCompetitionConfig,
+  fetchAllLearnersForAdmin,
+  saveGlobalConfigByAdmin,
+  setUserApprovalStatusByAdmin,
+  toggleAdminRoleByBootstrappedAdmin,
+  isBootstrappedAdminEmail,
+} from '../utils/cloudSync';
 
 interface ParentDashboardProps {
   words: SpellingWord[];
@@ -36,6 +55,13 @@ interface ParentDashboardProps {
   onCreateCompetitionSet: (set: CompetitionSet) => void;
   onClose: () => void;
   onStartSetPractice: (set: CompetitionSet) => void;
+  isGoogleAdmin?: boolean;
+  adminEmail?: string | null;
+  adminUid?: string | null;
+  globalConfig?: GlobalCompetitionConfig | null;
+  onGlobalConfigSaved?: (cfg: GlobalCompetitionConfig) => void;
+  onPendingCountChange?: (count: number) => void;
+  onSignInWithGoogle?: () => void;
 }
 
 export const ParentDashboard: React.FC<ParentDashboardProps> = ({
@@ -49,14 +75,125 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
   onCreateCompetitionSet,
   onClose,
   onStartSetPractice,
+  isGoogleAdmin = false,
+  adminEmail,
+  adminUid,
+  globalConfig,
+  onGlobalConfigSaved,
+  onPendingCountChange,
+  onSignInWithGoogle,
 }) => {
-  // Parental gate (Security check: simple math lock e.g. "8 x 7 = 56" or pin "2026")
-  const [isUnlocked, setIsUnlocked] = useState(false);
+  // Parental gate (Automatically unlocked for Google Admin; PIN 2026 fallback for local coach)
+  const [isUnlocked, setIsUnlocked] = useState(isGoogleAdmin);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState(false);
 
   // Active sub-tab
-  const [parentTab, setParentTab] = useState<'ai-generate' | 'manual-add' | 'sets' | 'bulk-upload'>('ai-generate');
+  const [parentTab, setParentTab] = useState<
+    'admin-console' | 'ai-generate' | 'manual-add' | 'sets' | 'bulk-upload'
+  >(isGoogleAdmin ? 'admin-console' : 'ai-generate');
+
+  // Admin Cloud Roster & Config state
+  const [learners, setLearners] = useState<CloudUserAccount[]>([]);
+  const [loadingLearners, setLoadingLearners] = useState(false);
+  const [learnerError, setLearnerError] = useState<string | null>(null);
+  const [rosterFilter, setRosterFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
+  const [updatingUid, setUpdatingUid] = useState<string | null>(null);
+  const [cfgEnabled, setCfgEnabled] = useState<boolean>(globalConfig?.semiFinalEnabled ?? true);
+  const [cfgTimer, setCfgTimer] = useState<number>(globalConfig?.defaultTimerSeconds ?? 45);
+  const [cfgAnnouncement, setCfgAnnouncement] = useState<string>(
+    globalConfig?.announcement ?? ''
+  );
+  const [savingConfig, setSavingConfig] = useState(false);
+  const [configSavedMsg, setConfigSavedMsg] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (isGoogleAdmin) {
+      setIsUnlocked(true);
+    }
+  }, [isGoogleAdmin]);
+
+  React.useEffect(() => {
+    if (globalConfig) {
+      setCfgEnabled(globalConfig.semiFinalEnabled);
+      setCfgTimer(globalConfig.defaultTimerSeconds);
+      setCfgAnnouncement(globalConfig.announcement);
+    }
+  }, [globalConfig]);
+
+  const loadLearners = React.useCallback(async () => {
+    if (!isGoogleAdmin) return;
+    setLoadingLearners(true);
+    setLearnerError(null);
+    try {
+      const list = await fetchAllLearnersForAdmin();
+      setLearners(list);
+      const pendingCnt = list.filter((u) => u.approvalStatus === 'pending').length;
+      onPendingCountChange?.(pendingCnt);
+    } catch (err) {
+      setLearnerError(err instanceof Error ? err.message : 'Unable to fetch learners');
+    } finally {
+      setLoadingLearners(false);
+    }
+  }, [isGoogleAdmin, onPendingCountChange]);
+
+  React.useEffect(() => {
+    if (isGoogleAdmin && parentTab === 'admin-console') {
+      loadLearners();
+    }
+  }, [isGoogleAdmin, parentTab, loadLearners]);
+
+  const handleSaveGlobalConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adminUid || !isGoogleAdmin) return;
+    setSavingConfig(true);
+    setConfigSavedMsg(null);
+    try {
+      await saveGlobalConfigByAdmin(adminUid, {
+        semiFinalEnabled: cfgEnabled,
+        defaultTimerSeconds: cfgTimer,
+        announcement: cfgAnnouncement.trim(),
+      });
+      onGlobalConfigSaved?.({
+        configId: 'global',
+        semiFinalEnabled: cfgEnabled,
+        defaultTimerSeconds: cfgTimer,
+        announcement: cfgAnnouncement.trim(),
+        updatedBy: adminUid,
+      });
+      setConfigSavedMsg('Competition settings saved & synced to all learners.');
+    } catch (err) {
+      setConfigSavedMsg(err instanceof Error ? err.message : 'Failed to save config.');
+    } finally {
+      setSavingConfig(false);
+    }
+  };
+
+  const handleSetApprovalStatus = async (target: CloudUserAccount, status: ApprovalStatus) => {
+    if (!adminUid || !isGoogleAdmin) return;
+    setUpdatingUid(target.uid);
+    setLearnerError(null);
+    try {
+      await setUserApprovalStatusByAdmin(target.uid, status, adminUid);
+      await loadLearners();
+    } catch (err) {
+      setLearnerError(err instanceof Error ? err.message : 'Failed to update approval status');
+    } finally {
+      setUpdatingUid(null);
+    }
+  };
+
+  const handleToggleAdmin = async (target: CloudUserAccount) => {
+    if (!adminUid || !isBootstrappedAdminEmail(adminEmail)) return;
+    setUpdatingUid(target.uid);
+    try {
+      const makeAdmin = target.role !== 'admin';
+      await toggleAdminRoleByBootstrappedAdmin(target, makeAdmin, adminUid);
+      await loadLearners();
+    } finally {
+      setUpdatingUid(null);
+    }
+  };
 
   // AI Word Generator state
   const [aiPrompt, setAiPrompt] = useState(
@@ -225,38 +362,49 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
     alert(`Competition set "${setItem.title}" created!`);
   };
 
-  // If locked, render Parent Gate
+  // If locked, render Admin / Parent Gate
   if (!isUnlocked) {
     return (
       <div className="max-w-md mx-auto px-4 py-16 text-center">
-        <div className="w-16 h-16 mx-auto bg-amber-100 rounded-3xl flex items-center justify-center text-amber-700 mb-4 border border-amber-300">
+        <div className="w-16 h-16 mx-auto bg-amber-500/20 rounded-3xl flex items-center justify-center text-[#FFA05C] mb-4 border border-[#FF6A00]/40">
           <Lock className="w-8 h-8" />
         </div>
-        <h2 className="text-2xl font-display font-bold text-slate-900">
-          Parent & Coach Control Suite
+        <h2 className="text-2xl font-display font-bold text-white">
+          Admin & Coach Control Suite
         </h2>
-        <p className="text-xs text-slate-500 mt-1 mb-6">
-          To protect the competition environment, please enter PIN <span className="font-mono font-bold text-amber-800">2026</span> or answer: 8 × 7 = ?
+        <p className="text-xs text-[#A5A5A5] mt-1 mb-6">
+          Sign in with your Google Admin account for instant verified access, or enter local Coach PIN <span className="font-mono font-bold text-[#FFA05C]">2026</span>.
         </p>
+
+        {onSignInWithGoogle && (
+          <button
+            type="button"
+            onClick={onSignInWithGoogle}
+            className="w-full mb-5 py-3 px-4 rounded-2xl bg-white hover:bg-amber-50 text-slate-900 font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer"
+          >
+            <LogIn className="w-4 h-4 text-[#FF6A00]" />
+            <span>Sign in with Google (Admin Access)</span>
+          </button>
+        )}
 
         <form onSubmit={handleUnlock} className="space-y-4">
           <input
             type="text"
             value={pinInput}
             onChange={(e) => setPinInput(e.target.value)}
-            placeholder="Enter PIN (2026) or 56"
-            className="w-full text-center py-3 px-4 text-xl font-bold font-mono bg-white border-2 border-slate-300 rounded-2xl focus:border-amber-500 focus:outline-hidden"
+            placeholder="Or enter Coach PIN (2026)"
+            className="w-full text-center py-3 px-4 text-lg font-bold font-mono bg-white text-slate-900 border-2 border-slate-300 rounded-2xl focus:border-amber-500 focus:outline-hidden"
           />
           {pinError && (
-            <p className="text-xs text-rose-600 font-semibold">
-              Incorrect entry. Please enter 2026 to proceed.
+            <p className="text-xs text-rose-400 font-semibold">
+              Incorrect entry. Please enter 2026 or sign in with Google Admin.
             </p>
           )}
           <div className="flex gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 py-3 bg-slate-100 text-slate-700 font-bold rounded-xl text-xs"
+              className="flex-1 py-3 bg-white/10 hover:bg-white/15 text-white font-bold rounded-xl text-xs cursor-pointer"
             >
               Cancel
             </button>
@@ -276,29 +424,44 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-white/10 pb-6">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <ShieldCheck className="w-5 h-5 text-emerald-600" />
-            <span className="text-xs font-bold text-emerald-700 uppercase tracking-wider">
-              Parent Management & Content Suite
+            <ShieldCheck className="w-5 h-5 text-emerald-400" />
+            <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">
+              {isGoogleAdmin
+                ? `Verified Google Admin · ${adminEmail}`
+                : 'Coach & Parent Management Suite'}
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-display font-bold text-slate-900">
-            Coach & Parent Dashboard
+          <h1 className="text-2xl sm:text-3xl font-display font-bold text-white">
+            {isGoogleAdmin ? 'Admin Console & Content Studio' : 'Coach & Parent Dashboard'}
           </h1>
         </div>
 
         <button
           onClick={onClose}
-          className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs transition-colors self-start"
+          className="px-4 py-2 bg-white/10 hover:bg-white/15 text-white font-semibold rounded-xl text-xs transition-colors self-start cursor-pointer"
         >
-          Exit Parent Mode
+          Exit Admin / Parent Mode
         </button>
       </div>
 
       {/* Navigation Sub-Tabs */}
       <div className="flex flex-wrap items-center gap-2 p-1.5 bg-slate-100 rounded-2xl w-fit">
+        {isGoogleAdmin && (
+          <button
+            onClick={() => setParentTab('admin-console')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+              parentTab === 'admin-console'
+                ? 'bg-[#FF6A00] text-white shadow-xs'
+                : 'text-slate-700 hover:text-slate-900'
+            }`}
+          >
+            <Crown className="w-3.5 h-3.5" />
+            Admin Console & Learners
+          </button>
+        )}
         <button
           onClick={() => setParentTab('ai-generate')}
           className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
@@ -835,6 +998,334 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
           </div>
         </div>
       )}
+
+      {/* TAB 5: GOOGLE ADMIN CONSOLE & NEW USER APPROVAL BACKEND */}
+      {parentTab === 'admin-console' && isGoogleAdmin && (() => {
+        const pendingLearners = learners.filter((u) => u.approvalStatus === 'pending');
+        const approvedLearners = learners.filter((u) => u.approvalStatus === 'approved');
+        const rejectedLearners = learners.filter((u) => u.approvalStatus === 'rejected');
+        const filteredLearners =
+          rosterFilter === 'all'
+            ? learners
+            : learners.filter((u) => u.approvalStatus === rosterFilter);
+
+        return (
+          <div className="space-y-6">
+            {/* Priority Pending Approval Queue */}
+            <div className="bg-white text-slate-900 rounded-3xl p-6 sm:p-8 border-2 border-amber-300 shadow-xs space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                    <Clock className="w-5 h-5 text-[#FF6A00]" />
+                    New User Access Requests ({pendingLearners.length} Pending)
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Approve new speller sign-ups below so they can sign in independently, unlock the 3,499-word arena, and save personal progress history.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={loadLearners}
+                  disabled={loadingLearners}
+                  className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5 self-start cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loadingLearners ? 'animate-spin' : ''}`} />
+                  Check New Requests
+                </button>
+              </div>
+
+              {pendingLearners.length === 0 ? (
+                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-semibold flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>All access requests have been reviewed. No pending approvals right now.</span>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {pendingLearners.map((req) => (
+                    <div
+                      key={req.uid}
+                      className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 flex flex-col justify-between gap-3"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="font-bold text-sm text-slate-900">
+                            {req.spellerName || req.displayName}
+                          </div>
+                          <div className="text-xs text-slate-600">{req.email}</div>
+                          {req.requestNote && (
+                            <div className="mt-1.5 text-xs text-amber-900 bg-white/80 px-2.5 py-1.5 rounded-lg border border-amber-200">
+                              Note: {req.requestNote}
+                            </div>
+                          )}
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 uppercase shrink-0">
+                          Pending
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={updatingUid === req.uid}
+                          onClick={() => handleSetApprovalStatus(req, 'approved')}
+                          className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <UserCheck className="w-3.5 h-3.5" />
+                          <span>{updatingUid === req.uid ? 'Updating...' : 'Approve User'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={updatingUid === req.uid}
+                          onClick={() => handleSetApprovalStatus(req, 'rejected')}
+                          className="py-2 px-3 rounded-xl bg-rose-100 hover:bg-rose-200 disabled:opacity-50 text-rose-700 text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
+                        >
+                          <UserX className="w-3.5 h-3.5" />
+                          <span>Decline</span>
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Personalized Learners Roster */}
+            <div className="bg-white text-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                    <Users className="w-5 h-5 text-[#FF6A00]" />
+                    All Spellers & Independent Cloud Progress ({learners.length})
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Approved users sign in with their own Google account and keep isolated progress across 3,499 words.
+                  </p>
+                </div>
+
+                {/* Roster Filter Tabs */}
+                <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+                  {(
+                    [
+                      { key: 'all', label: `All (${learners.length})` },
+                      { key: 'pending', label: `Pending (${pendingLearners.length})` },
+                      { key: 'approved', label: `Approved (${approvedLearners.length})` },
+                      { key: 'rejected', label: `Declined (${rejectedLearners.length})` },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.key}
+                      type="button"
+                      onClick={() => setRosterFilter(f.key)}
+                      className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                        rosterFilter === f.key
+                          ? 'bg-slate-900 text-white shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {learnerError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
+                  {learnerError}
+                </div>
+              )}
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-[11px] uppercase text-slate-500">
+                      <th className="py-2.5 pr-4">Speller</th>
+                      <th className="py-2.5 px-3">Status</th>
+                      <th className="py-2.5 px-3">XP / Lv</th>
+                      <th className="py-2.5 px-3">Prelim (2,499)</th>
+                      <th className="py-2.5 px-3">Semi-Final (+1,000)</th>
+                      <th className="py-2.5 px-3">Sessions</th>
+                      <th className="py-2.5 px-3">Best Bee Round</th>
+                      <th className="py-2.5 pl-3 text-right">Approval & Role</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredLearners.map((learner) => {
+                      const isPrimaryAdmin = isBootstrappedAdminEmail(learner.email);
+                      const statusBadgeClass =
+                        learner.approvalStatus === 'approved'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : learner.approvalStatus === 'rejected'
+                          ? 'bg-rose-50 text-rose-700 border-rose-200'
+                          : 'bg-amber-50 text-amber-800 border-amber-200';
+                      return (
+                        <tr key={learner.uid} className="hover:bg-slate-50">
+                          <td className="py-3 pr-4">
+                            <div className="font-bold text-slate-900">
+                              {learner.spellerName || learner.displayName}
+                              {learner.role === 'admin' && (
+                                <span className="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-100 text-[#C83E00]">
+                                  Admin
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-slate-500">{learner.email}</div>
+                            {learner.requestNote && (
+                              <div className="text-[10px] text-slate-400 italic truncate max-w-[200px]">
+                                {learner.requestNote}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 px-3">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold border capitalize ${statusBadgeClass}`}
+                            >
+                              {learner.approvalStatus}
+                            </span>
+                          </td>
+                          <td className="py-3 px-3 font-mono font-bold text-slate-800">
+                            {learner.xp.toLocaleString()} XP · Lv.{learner.level}
+                          </td>
+                          <td className="py-3 px-3 font-mono text-emerald-700 font-semibold">
+                            {learner.prelimMastered.toLocaleString()} / 2,499
+                          </td>
+                          <td className="py-3 px-3 font-mono text-[#C83E00] font-semibold">
+                            {learner.semiFinalMastered.toLocaleString()} / 1,000
+                          </td>
+                          <td className="py-3 px-3 font-mono text-slate-700">
+                            {learner.totalSessions}
+                          </td>
+                          <td className="py-3 px-3 font-mono text-slate-700">
+                            {learner.bestBeeRound > 0 ? `Round ${learner.bestBeeRound}` : '—'}
+                          </td>
+                          <td className="py-3 pl-3 text-right">
+                            {isPrimaryAdmin ? (
+                              <span className="text-[10px] font-bold text-amber-700">Primary Admin</span>
+                            ) : (
+                              <div className="inline-flex items-center gap-1.5 justify-end">
+                                {learner.approvalStatus !== 'approved' && (
+                                  <button
+                                    type="button"
+                                    disabled={updatingUid === learner.uid}
+                                    onClick={() => handleSetApprovalStatus(learner, 'approved')}
+                                    className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-[11px] cursor-pointer"
+                                  >
+                                    Approve
+                                  </button>
+                                )}
+                                {learner.approvalStatus !== 'rejected' && (
+                                  <button
+                                    type="button"
+                                    disabled={updatingUid === learner.uid}
+                                    onClick={() => handleSetApprovalStatus(learner, 'rejected')}
+                                    className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 disabled:opacity-50 text-rose-700 border border-rose-200 font-semibold text-[11px] cursor-pointer"
+                                  >
+                                    {learner.approvalStatus === 'approved' ? 'Revoke' : 'Decline'}
+                                  </button>
+                                )}
+                                {isBootstrappedAdminEmail(adminEmail) && learner.approvalStatus === 'approved' && (
+                                  <button
+                                    type="button"
+                                    disabled={updatingUid === learner.uid}
+                                    onClick={() => handleToggleAdmin(learner)}
+                                    className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[11px] cursor-pointer"
+                                  >
+                                    {learner.role === 'admin' ? 'Remove Admin' : 'Make Admin'}
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {!loadingLearners && filteredLearners.length === 0 && (
+                      <tr>
+                        <td colSpan={8} className="py-6 text-center text-slate-400">
+                          No users match this filter.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Global Semi-Final Competition Settings */}
+            <form
+              onSubmit={handleSaveGlobalConfig}
+              className="bg-white text-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-5"
+            >
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                    <Settings className="w-5 h-5 text-[#FF6A00]" />
+                    Global Semi-Final Stage Settings
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Configure stage timer defaults and live championship notices visible to all approved learners.
+                  </p>
+                </div>
+                <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={cfgEnabled}
+                    onChange={(e) => setCfgEnabled(e.target.checked)}
+                    className="w-4 h-4 accent-[#FF6A00]"
+                  />
+                  Semi-Final Stage Active
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
+                    Default Stage Timer (seconds)
+                  </label>
+                  <input
+                    type="number"
+                    min={15}
+                    max={180}
+                    value={cfgTimer}
+                    onChange={(e) => setCfgTimer(Number(e.target.value) || 45)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-bold text-slate-900"
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
+                    Championship Announcement Banner (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={350}
+                    value={cfgAnnouncement}
+                    onChange={(e) => setCfgAnnouncement(e.target.value)}
+                    placeholder="e.g. Semi-Final Stage Simulator open — 3,499 words active!"
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm text-slate-900"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
+                {configSavedMsg ? (
+                  <span className="text-xs font-semibold text-emerald-700 flex items-center gap-1">
+                    <Check className="w-4 h-4" />
+                    {configSavedMsg}
+                  </span>
+                ) : (
+                  <span className="text-xs text-slate-400">Synced via Firestore `appConfig/global`</span>
+                )}
+                <button
+                  type="submit"
+                  disabled={savingConfig}
+                  className="px-5 py-2 rounded-xl bg-[#FF6A00] hover:bg-[#E55E00] disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                >
+                  {savingConfig ? 'Saving...' : 'Save Global Settings'}
+                </button>
+              </div>
+            </form>
+          </div>
+        );
+      })()}
     </div>
   );
 };

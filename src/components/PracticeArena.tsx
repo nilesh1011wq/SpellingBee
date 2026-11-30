@@ -38,6 +38,12 @@ interface PracticeArenaProps {
   title: string;
   mode: 'quick' | 'challenge' | 'mistake' | 'daily' | 'custom';
   profile: UserProfile;
+  onWordAttempted?: (result: {
+    word: SpellingWord;
+    userSpelling: string;
+    isCorrect: boolean;
+    timeMs: number;
+  }) => void;
   onFinishSession: (results: {
     word: SpellingWord;
     userSpelling: string;
@@ -52,6 +58,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   title,
   mode,
   profile,
+  onWordAttempted,
   onFinishSession,
   onExit,
 }) => {
@@ -245,6 +252,8 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
       return copy;
     });
 
+    onWordAttempted?.(result);
+
     if (currentIndex + 1 < words.length) {
       setCurrentIndex((prev) => prev + 1);
     } else {
@@ -280,6 +289,8 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
       isCorrect: correct,
       timeMs: timeSpent,
     };
+
+    onWordAttempted?.(result);
 
     setSessionResults((prev) => {
       const copy = [...prev];

@@ -13,6 +13,9 @@ import { LandingPage } from './components/landing/LandingPage';
 import { AiChatSupportModal } from './components/AiChatSupportModal';
 import { FloatingAiChatTrigger } from './components/FloatingAiChatTrigger';
 import { PronunciationUatLab } from './components/PronunciationUatLab';
+import { SemiFinalHub } from './components/SemiFinalHub';
+import { AdminBackendPage } from './components/AdminBackendPage';
+import { SEMI_FINAL_EXTRA_WORDS } from './data/semiFinalWords';
 
 import {
   SpellingWord,
@@ -42,6 +45,29 @@ import {
   getFastTrackSession,
 } from './utils/storage';
 import { soundEffects } from './utils/audio';
+import {
+  auth,
+  googleProvider,
+  signInWithPopup,
+  signOut,
+  onAuthStateChanged,
+  User,
+} from './firebase';
+import {
+  ApprovalStatus,
+  ensureCloudUserAccount,
+  loadCloudProgressAndSessions,
+  loadGlobalConfigFromCloud,
+  refreshCloudUserAccount,
+  updateOwnAccessRequestNote,
+  fetchAllLearnersForAdmin,
+  syncSingleWordAttemptToCloud,
+  syncSessionAndSummaryToCloud,
+  syncProfilePrefsToCloud,
+  computeSyllabusCounts,
+  inferRoundScope,
+  GlobalCompetitionConfig,
+} from './utils/cloudSync';
 
 export default function App() {
   const [profile, setProfile] = useState<UserProfile>(loadUserProfile);
@@ -51,12 +77,55 @@ export default function App() {
   const [sessions, setSessions] = useState<PracticeSessionRecord[]>(loadSessions);
   const [badges, setBadges] = useState<Badge[]>(loadBadges);
 
-  // Active view mode: 'landing' (showcase website) vs 'app' (interactive workspace)
+  // Google Auth & Cloud Sync State
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [isAdmin, setIsAdmin] = useState<boolean>(false);
+  const [approvalStatus, setApprovalStatus] = useState<ApprovalStatus | null>(null);
+  const [requestNote, setRequestNote] = useState<string>('');
+  const [pendingRequestsCount, setPendingRequestsCount] = useState<number>(0);
+  const [checkingApproval, setCheckingApproval] = useState<boolean>(false);
+  const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'error'>('idle');
+  const [bestBeeRound, setBestBeeRound] = useState<number>(0);
+  const [globalConfig, setGlobalConfig] = useState<GlobalCompetitionConfig | null>(null);
+  const [authErrorMsg, setAuthErrorMsg] = useState<string | null>(null);
+
+  // Backend Admin route detection (/admin or #admin) — kept separate from common Overview
+  const checkIsAdminRoute = () => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.location.pathname === '/admin' ||
+      window.location.pathname.startsWith('/admin/') ||
+      window.location.hash === '#admin'
+    );
+  };
+  const [isAdminRoute, setIsAdminRoute] = useState<boolean>(checkIsAdminRoute);
+
+  useEffect(() => {
+    const syncRoute = () => setIsAdminRoute(checkIsAdminRoute());
+    window.addEventListener('popstate', syncRoute);
+    window.addEventListener('hashchange', syncRoute);
+    return () => {
+      window.removeEventListener('popstate', syncRoute);
+      window.removeEventListener('hashchange', syncRoute);
+    };
+  }, []);
+
+  const navigateToPublicOverview = () => {
+    if (typeof window !== 'undefined') {
+      window.history.pushState({}, '', '/');
+    }
+    setIsAdminRoute(false);
+    setViewMode('landing');
+  };
+
+  // Pending metadata submitted from Sign Up form on Overview before Google Auth completes
+  const pendingSignupMetaRef = React.useRef<{ spellerName?: string; requestNote?: string } | undefined>(undefined);
+
+  // Active view mode: 'landing' (common single-page overview + sign-in/up) vs 'app' (approved workspace)
   const [viewMode, setViewMode] = useState<'landing' | 'app'>('landing');
 
   // Active view state
   const [currentTab, setCurrentTab] = useState<string>('dashboard');
-  const [isParentMode, setIsParentMode] = useState<boolean>(false);
   const [isFastTrackModalOpen, setIsFastTrackModalOpen] = useState<boolean>(false);
   const [isAiChatOpen, setIsAiChatOpen] = useState<boolean>(false);
   const [aiChatContextWord, setAiChatContextWord] = useState<string | undefined>(undefined);
@@ -65,9 +134,217 @@ export default function App() {
   const [activePracticeWords, setActivePracticeWords] = useState<SpellingWord[] | null>(null);
   const [practiceTitle, setPracticeTitle] = useState<string>('Practice Session');
   const [practiceMode, setPracticeMode] = useState<'quick' | 'challenge' | 'mistake' | 'daily' | 'custom'>('quick');
+  const [returnTab, setReturnTab] = useState<string>('dashboard');
+
+  // Optional Semi-Final Stage Simulator override pool
+  const [beePoolOverride, setBeePoolOverride] = useState<SpellingWord[] | null>(null);
+  const [beeStageLabel, setBeeStageLabel] = useState<string | undefined>(undefined);
+
+  // Tracks live-persisted word attempts within the active session so finish handlers don't double-count
+  const liveSavedCountRef = React.useRef<number>(0);
+
+  const hasWorkspaceAccess = Boolean(authUser && (isAdmin || approvalStatus === 'approved'));
+
+  // Full combined 3,499-word syllabus (2,499 Preliminary + 1,000 Semi-Final Additional)
+  const allCombinedWords = React.useMemo(
+    () => [...words, ...SEMI_FINAL_EXTRA_WORDS],
+    [words]
+  );
 
   // Badge notification
   const [newlyUnlockedBadge, setNewlyUnlockedBadge] = useState<Badge | null>(null);
+
+  const hydrateApprovedUserCloudData = React.useCallback(
+    async (firebaseUser: User, spellerName: string, accountSnapshot: {
+      xp: number;
+      level: number;
+      streak: number;
+      bestStreak: number;
+      soundEnabled: boolean;
+      voiceGender: UserProfile['voiceGender'];
+      speechRate: number;
+      lastActiveDate?: string;
+      bestBeeRound?: number;
+    }, adminFlag: boolean) => {
+      setBestBeeRound(accountSnapshot.bestBeeRound || 0);
+
+      const [{ progressMap, sessions: cloudSessions }, cloudCfg] = await Promise.all([
+        loadCloudProgressAndSessions(firebaseUser.uid),
+        loadGlobalConfigFromCloud(),
+      ]);
+
+      if (cloudCfg) setGlobalConfig(cloudCfg);
+
+      setProfile((prev) => ({
+        ...prev,
+        name: spellerName || firebaseUser.displayName || prev.name,
+        xp: accountSnapshot.xp,
+        level: accountSnapshot.level,
+        streak: accountSnapshot.streak,
+        bestStreak: accountSnapshot.bestStreak,
+        soundEnabled: accountSnapshot.soundEnabled,
+        voiceGender: accountSnapshot.voiceGender,
+        speechRate: accountSnapshot.speechRate,
+        lastActiveDate: accountSnapshot.lastActiveDate || prev.lastActiveDate,
+      }));
+
+      saveProgress(progressMap);
+      setProgress(progressMap);
+      setSessions(cloudSessions);
+      try {
+        localStorage.setItem('vihaan_spelling_sessions', JSON.stringify(cloudSessions));
+      } catch {
+        // ignore
+      }
+      setSyncStatus('synced');
+
+      if (adminFlag) {
+        try {
+          const allLearners = await fetchAllLearnersForAdmin();
+          setPendingRequestsCount(
+            allLearners.filter((u) => u.approvalStatus === 'pending').length
+          );
+        } catch {
+          // ignore non-critical badge count failure
+        }
+      }
+    },
+    []
+  );
+
+  // Firebase Auth listener & automatic personalized cloud hydration (gated by Admin Approval)
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      setAuthUser(firebaseUser);
+      if (!firebaseUser) {
+        setIsAdmin(false);
+        setApprovalStatus(null);
+        setRequestNote('');
+        setPendingRequestsCount(0);
+        setSyncStatus('idle');
+        setViewMode('landing');
+        return;
+      }
+
+      setSyncStatus('syncing');
+      try {
+        const signupMeta = pendingSignupMetaRef.current;
+        pendingSignupMetaRef.current = undefined;
+
+        const { account, isAdmin: adminFlag } = await ensureCloudUserAccount(
+          firebaseUser,
+          profile,
+          signupMeta
+        );
+        const resolvedStatus: ApprovalStatus = adminFlag ? 'approved' : account.approvalStatus;
+        setIsAdmin(adminFlag);
+        setApprovalStatus(resolvedStatus);
+        setRequestNote(account.requestNote || '');
+
+        if (adminFlag || resolvedStatus === 'approved') {
+          await hydrateApprovedUserCloudData(
+            firebaseUser,
+            account.spellerName,
+            account,
+            adminFlag
+          );
+        } else {
+          // Unapproved / pending / declined users cannot enter workspace or view cached personal data
+          setViewMode('landing');
+          setProgress({});
+          setSessions([]);
+          setBestBeeRound(0);
+          setSyncStatus('idle');
+        }
+      } catch (err) {
+        console.error('Cloud hydration error:', err);
+        setSyncStatus('error');
+      }
+    });
+
+    return () => unsubscribe();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleSignInWithGoogle = async () => {
+    setAuthErrorMsg(null);
+    pendingSignupMetaRef.current = undefined;
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Google Sign-In cancelled or blocked.';
+      setAuthErrorMsg(message);
+    }
+  };
+
+  const handleSignUpRequestWithGoogle = async (spellerName: string, note: string) => {
+    setAuthErrorMsg(null);
+    pendingSignupMetaRef.current = { spellerName, requestNote: note };
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      pendingSignupMetaRef.current = undefined;
+      const message = err instanceof Error ? err.message : 'Google Sign-Up cancelled or blocked.';
+      setAuthErrorMsg(message);
+    }
+  };
+
+  const handleRefreshApprovalStatus = async () => {
+    if (!authUser) return;
+    setCheckingApproval(true);
+    try {
+      const updated = await refreshCloudUserAccount(authUser.uid);
+      if (!updated) return;
+      const adminFlag = isAdmin || updated.role === 'admin';
+      const resolvedStatus: ApprovalStatus = adminFlag ? 'approved' : updated.approvalStatus;
+      setIsAdmin(adminFlag);
+      setApprovalStatus(resolvedStatus);
+      setRequestNote(updated.requestNote || '');
+      if (adminFlag || resolvedStatus === 'approved') {
+        await hydrateApprovedUserCloudData(
+          authUser,
+          updated.spellerName,
+          updated,
+          adminFlag
+        );
+      }
+    } finally {
+      setCheckingApproval(false);
+    }
+  };
+
+  const handleSaveAccessNote = async (spellerName: string, note: string) => {
+    if (!authUser) return;
+    await updateOwnAccessRequestNote(authUser.uid, spellerName, note);
+    setRequestNote(note);
+    setProfile((prev) => ({ ...prev, name: spellerName }));
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await signOut(auth);
+      setIsAdmin(false);
+      setApprovalStatus(null);
+      setRequestNote('');
+      setPendingRequestsCount(0);
+      setSyncStatus('idle');
+      setBestBeeRound(0);
+      setViewMode('landing');
+      // Clear local session cache so shared browsers don't retain the previous user's personal history
+      try {
+        localStorage.removeItem('vihaan_spelling_progress_v2');
+        localStorage.removeItem('vihaan_spelling_sessions');
+        localStorage.removeItem('vihaan_spelling_profile');
+      } catch {
+        // ignore
+      }
+      setProfile(loadUserProfile());
+      setProgress({});
+      setSessions([]);
+    } catch (err) {
+      console.error('Sign out error:', err);
+    }
+  };
 
   // Keep state synced to localStorage
   useEffect(() => {
@@ -87,11 +364,54 @@ export default function App() {
   }, [competitionSets]);
 
   const updateProfileFields = (fields: Partial<UserProfile>) => {
-    setProfile((prev) => ({ ...prev, ...fields }));
+    setProfile((prev) => {
+      const next = { ...prev, ...fields };
+      if (authUser && hasWorkspaceAccess) {
+        setSyncStatus('syncing');
+        syncProfilePrefsToCloud(authUser.uid, next)
+          .then(() => setSyncStatus('synced'))
+          .catch(() => setSyncStatus('error'));
+      }
+      return next;
+    });
+  };
+
+  // Live auto-save handler fired on every single word submitted in Stage Simulator or Practice Arena
+  const handleLiveWordAttempted = (attempt: {
+    word: SpellingWord;
+    userSpelling: string;
+    isCorrect: boolean;
+    timeMs: number;
+  }) => {
+    liveSavedCountRef.current += 1;
+    const { progress: updatedWordProg } = updateWordAttempt(
+      attempt.word.id,
+      attempt.userSpelling,
+      attempt.isCorrect
+    );
+
+    setProgress((prev) => {
+      const nextProgress = { ...prev, [attempt.word.id]: updatedWordProg };
+      if (authUser && hasWorkspaceAccess) {
+        const counts = computeSyllabusCounts(nextProgress, words, SEMI_FINAL_EXTRA_WORDS);
+        setSyncStatus('syncing');
+        syncSingleWordAttemptToCloud(
+          authUser.uid,
+          updatedWordProg,
+          counts,
+          attempt.userSpelling,
+          attempt.isCorrect
+        )
+          .then(() => setSyncStatus('synced'))
+          .catch(() => setSyncStatus('error'));
+      }
+      return nextProgress;
+    });
   };
 
   // Launch Quick Practice (10 adaptive words)
   const handleStartQuickPractice = () => {
+    liveSavedCountRef.current = 0;
     // Pick 10 words mixed from beginner and intermediate
     const unmastered = words.filter((w) => !progress[w.id]?.isMastered);
     const pool = unmastered.length >= 10 ? unmastered : words;
@@ -105,6 +425,7 @@ export default function App() {
 
   // Launch Challenge Mode (Difficult words: Advanced & Expert)
   const handleStartChallenge = () => {
+    liveSavedCountRef.current = 0;
     const hardWords = words.filter(
       (w) => w.difficulty === 'advanced' || w.difficulty === 'expert'
     );
@@ -118,6 +439,7 @@ export default function App() {
 
   // Launch Mistake Review Session
   const handleStartMistakeReview = (wordsToReview?: SpellingWord[]) => {
+    liveSavedCountRef.current = 0;
     const now = new Date();
     const reviewPool =
       wordsToReview ||
@@ -135,6 +457,7 @@ export default function App() {
 
   // Launch Daily Challenge (15 words)
   const handleStartDailyChallenge = () => {
+    liveSavedCountRef.current = 0;
     const dayOfYear = Math.floor(
       (Date.now() - new Date(new Date().getFullYear(), 0, 0).getTime()) / 86400000
     );
@@ -152,6 +475,7 @@ export default function App() {
 
   // Launch Recommended Practice (from Coach)
   const handleStartRecommendedPractice = (recWords: SpellingWord[]) => {
+    liveSavedCountRef.current = 0;
     setActivePracticeWords(recWords);
     setPracticeTitle('🧠 Grandmaster AI Adaptive Workout');
     setPracticeMode('custom');
@@ -160,19 +484,34 @@ export default function App() {
 
   // Launch Single Word Practice
   const handlePracticeSingleWord = (word: SpellingWord) => {
+    liveSavedCountRef.current = 0;
+    setReturnTab(currentTab === 'semifinal' ? 'semifinal' : 'dashboard');
     setActivePracticeWords([word]);
     setPracticeTitle(`Drill: ${word.word.toUpperCase()}`);
     setPracticeMode('custom');
     setCurrentTab('practice-arena');
   };
 
-  // Launch Batch Word Practice (e.g. from user-provided list or filter)
+  // Launch Batch Word Practice (e.g. from user-provided list, filter, or Semi-Final Hub)
   const handleStartBatchPractice = (batchWords: SpellingWord[], title: string = 'Custom Word Practice') => {
     if (batchWords.length === 0) return;
+    liveSavedCountRef.current = 0;
+    setReturnTab(currentTab === 'semifinal' ? 'semifinal' : 'dashboard');
     setActivePracticeWords(batchWords);
     setPracticeTitle(title);
     setPracticeMode('custom');
     setCurrentTab('practice-arena');
+  };
+
+  // Launch Semi-Final Stage Simulator
+  const handleStartSemiFinalBee = (beePool: SpellingWord[], stageLabel: string) => {
+    if (!hasWorkspaceAccess) return;
+    liveSavedCountRef.current = 0;
+    setViewMode('app');
+    setReturnTab('semifinal');
+    setBeePoolOverride(beePool);
+    setBeeStageLabel(stageLabel);
+    setCurrentTab('bee');
   };
 
   // Launch Competition Set Practice
@@ -220,19 +559,32 @@ export default function App() {
       results.reduce((acc, r) => acc + r.timeMs, 0) / 1000
     );
 
-    // Update each word attempt in storage
+    // Update any word attempts not yet live-persisted
     const updatedProgress = { ...progress };
-    let newlyMasteredAny = false;
+    const cloudProgressUpdates: {
+      progress: UserWordProgress;
+      lastSpelling: string;
+      lastIsCorrect: boolean;
+    }[] = [];
 
-    results.forEach((r) => {
-      const { progress: p, newlyMastered } = updateWordAttempt(
-        r.word.id,
-        r.userSpelling,
-        r.isCorrect
-      );
-      updatedProgress[r.word.id] = p;
-      if (newlyMastered) newlyMasteredAny = true;
+    results.forEach((r, idx) => {
+      if (idx >= liveSavedCountRef.current) {
+        const { progress: p } = updateWordAttempt(r.word.id, r.userSpelling, r.isCorrect);
+        updatedProgress[r.word.id] = p;
+        cloudProgressUpdates.push({
+          progress: p,
+          lastSpelling: r.userSpelling,
+          lastIsCorrect: r.isCorrect,
+        });
+      } else if (updatedProgress[r.word.id]) {
+        cloudProgressUpdates.push({
+          progress: updatedProgress[r.word.id],
+          lastSpelling: r.userSpelling,
+          lastIsCorrect: r.isCorrect,
+        });
+      }
     });
+    liveSavedCountRef.current = 0;
 
     setProgress(updatedProgress);
 
@@ -286,7 +638,29 @@ export default function App() {
     };
 
     recordSession(sessionRecord);
-    setSessions(loadSessions());
+    const nextSessions = loadSessions();
+    setSessions(nextSessions);
+
+    if (authUser && hasWorkspaceAccess) {
+      const counts = computeSyllabusCounts(updatedProgress, words, SEMI_FINAL_EXTRA_WORDS);
+      const roundScope = inferRoundScope(
+        results.map((r) => r.word),
+        SEMI_FINAL_EXTRA_WORDS
+      );
+      setSyncStatus('syncing');
+      syncSessionAndSummaryToCloud({
+        uid: authUser.uid,
+        session: sessionRecord,
+        roundScope,
+        updatedWordProgressList: cloudProgressUpdates,
+        profile: updatedProfile,
+        statsCounts: counts,
+        totalSessionsCount: nextSessions.length,
+        bestBeeRound,
+      })
+        .then(() => setSyncStatus('synced'))
+        .catch(() => setSyncStatus('error'));
+    }
 
     // Evaluate Badges
     const { updatedBadges, newlyUnlocked } = evaluateBadges(
@@ -301,8 +675,10 @@ export default function App() {
       if (profile.soundEnabled) soundEffects.playFanfare();
     }
 
-    // Return to dashboard
-    setCurrentTab('dashboard');
+    // Return to originating tab (Semi-Final or Dashboard)
+    const dest = returnTab === 'semifinal' ? 'semifinal' : 'dashboard';
+    setReturnTab('dashboard');
+    setCurrentTab(dest);
   };
 
   // Complete a Spelling Bee Simulation
@@ -320,15 +696,38 @@ export default function App() {
       timeMs: number;
     }[];
   }) => {
-    // Record word progress for each bee word
+    // Record word progress for any bee words not yet persisted live
     const updatedProgress = { ...progress };
-    record.details.forEach((d) => {
-      const match = words.find((w) => w.word.toLowerCase() === d.word.toLowerCase());
+    const searchPool = beePoolOverride && beePoolOverride.length > 0 ? beePoolOverride : allCombinedWords;
+    const cloudProgressUpdates: {
+      progress: UserWordProgress;
+      lastSpelling: string;
+      lastIsCorrect: boolean;
+    }[] = [];
+
+    record.details.forEach((d, idx) => {
+      const match =
+        searchPool.find((w) => w.word.toLowerCase() === d.word.toLowerCase()) ||
+        allCombinedWords.find((w) => w.word.toLowerCase() === d.word.toLowerCase());
       if (match) {
-        const { progress: p } = updateWordAttempt(match.id, d.userSpelling, d.isCorrect);
-        updatedProgress[match.id] = p;
+        if (idx >= liveSavedCountRef.current) {
+          const { progress: p } = updateWordAttempt(match.id, d.userSpelling, d.isCorrect);
+          updatedProgress[match.id] = p;
+          cloudProgressUpdates.push({
+            progress: p,
+            lastSpelling: d.userSpelling,
+            lastIsCorrect: d.isCorrect,
+          });
+        } else if (updatedProgress[match.id]) {
+          cloudProgressUpdates.push({
+            progress: updatedProgress[match.id],
+            lastSpelling: d.userSpelling,
+            lastIsCorrect: d.isCorrect,
+          });
+        }
       }
     });
+    liveSavedCountRef.current = 0;
     setProgress(updatedProgress);
 
     const xpGained = record.correctWords * 25 + record.beeRoundReached * 30;
@@ -341,14 +740,20 @@ export default function App() {
       level: newLevel,
       streak: record.accuracy >= 80 ? profile.streak + record.correctWords : 0,
       bestStreak: Math.max(profile.bestStreak, profile.streak + record.correctWords),
+      lastActiveDate: new Date().toISOString().split('T')[0],
     };
     setProfile(updatedProfile);
+
+    const nextBestBeeRound = Math.max(bestBeeRound, record.beeRoundReached);
+    setBestBeeRound(nextBestBeeRound);
 
     const sessionRecord: PracticeSessionRecord = {
       id: `bee-session-${Date.now()}`,
       timestamp: new Date().toISOString(),
       mode: 'bee',
-      modeTitle: `Spelling Bee (Round ${record.beeRoundReached})`,
+      modeTitle: beeStageLabel
+        ? `${beeStageLabel} (Round ${record.beeRoundReached})`
+        : `Spelling Bee (Round ${record.beeRoundReached})`,
       totalWords: record.totalWords,
       correctWords: record.correctWords,
       accuracy: record.accuracy,
@@ -358,7 +763,30 @@ export default function App() {
     };
 
     recordSession(sessionRecord);
-    setSessions(loadSessions());
+    const nextSessions = loadSessions();
+    setSessions(nextSessions);
+
+    if (authUser && hasWorkspaceAccess) {
+      const counts = computeSyllabusCounts(updatedProgress, words, SEMI_FINAL_EXTRA_WORDS);
+      const roundScope = beeStageLabel?.toLowerCase().includes('semi-final')
+        ? beePoolOverride?.length === SEMI_FINAL_EXTRA_WORDS.length
+          ? 'semifinal'
+          : 'combined'
+        : inferRoundScope(record.details, SEMI_FINAL_EXTRA_WORDS);
+      setSyncStatus('syncing');
+      syncSessionAndSummaryToCloud({
+        uid: authUser.uid,
+        session: sessionRecord,
+        roundScope,
+        updatedWordProgressList: cloudProgressUpdates,
+        profile: updatedProfile,
+        statsCounts: counts,
+        totalSessionsCount: nextSessions.length,
+        bestBeeRound: nextBestBeeRound,
+      })
+        .then(() => setSyncStatus('synced'))
+        .catch(() => setSyncStatus('error'));
+    }
 
     const { updatedBadges, newlyUnlocked } = evaluateBadges(
       updatedProfile,
@@ -371,7 +799,11 @@ export default function App() {
       setNewlyUnlockedBadge(newlyUnlocked[0]);
     }
 
-    setCurrentTab('dashboard');
+    const dest = returnTab === 'semifinal' ? 'semifinal' : 'dashboard';
+    setBeePoolOverride(null);
+    setBeeStageLabel(undefined);
+    setReturnTab('dashboard');
+    setCurrentTab(dest);
   };
 
   // Parent handlers
@@ -391,15 +823,87 @@ export default function App() {
     setCompetitionSets((prev) => [newSet, ...prev]);
   };
 
-  if (viewMode === 'landing') {
+  const masteredCount = React.useMemo(
+    () => Object.values(progress).filter((p) => p.isMastered).length,
+    [progress]
+  );
+
+  if (isAdminRoute) {
+    return (
+      <AdminBackendPage
+        authUserEmail={authUser?.email}
+        authUserUid={authUser?.uid}
+        isAdmin={isAdmin}
+        pendingRequestsCount={pendingRequestsCount}
+        authErrorMsg={authErrorMsg}
+        words={words}
+        progress={progress}
+        profile={profile}
+        competitionSets={competitionSets}
+        globalConfig={globalConfig}
+        onAddWord={handleAddWord}
+        onAddMultipleWords={handleAddMultipleWords}
+        onDeleteWord={handleDeleteWord}
+        onCreateCompetitionSet={handleCreateCompetitionSet}
+        onStartSetPractice={(set) => {
+          navigateToPublicOverview();
+          setViewMode('app');
+          handleStartSetPractice(set);
+        }}
+        onGlobalConfigSaved={(cfg) => setGlobalConfig(cfg)}
+        onPendingCountChange={setPendingRequestsCount}
+        onSignInWithGoogle={handleSignInWithGoogle}
+        onSignOut={handleSignOut}
+        onGoToOverview={navigateToPublicOverview}
+        onGoToWorkspace={() => {
+          if (typeof window !== 'undefined') {
+            window.history.pushState({}, '', '/');
+          }
+          setIsAdminRoute(false);
+          setCurrentTab('dashboard');
+          setViewMode('app');
+        }}
+      />
+    );
+  }
+
+  if (viewMode === 'landing' || !hasWorkspaceAccess) {
     return (
       <>
         <LandingPage
-          onLaunchApp={() => setViewMode('app')}
+          onLaunchApp={() => {
+            if (hasWorkspaceAccess) {
+              setCurrentTab('dashboard');
+              setViewMode('app');
+            }
+          }}
+          onLaunchSemiFinalSimulator={() => {
+            if (hasWorkspaceAccess) {
+              handleStartSemiFinalBee(
+                allCombinedWords,
+                'Semi-Final Championship Stage (3,499 Words)'
+              );
+            }
+          }}
           onOpenAiChat={() => {
             setAiChatContextWord(undefined);
             setIsAiChatOpen(true);
           }}
+          authUserEmail={authUser?.email}
+          authUserName={profile.name || authUser?.displayName}
+          isApproved={hasWorkspaceAccess}
+          approvalStatus={approvalStatus}
+          requestNote={requestNote}
+          checkingApproval={checkingApproval}
+          authErrorMsg={authErrorMsg}
+          masteredCount={masteredCount}
+          xp={profile.xp}
+          sessionsCount={sessions.length}
+          onSignInWithGoogle={handleSignInWithGoogle}
+          onSignUpRequestWithGoogle={handleSignUpRequestWithGoogle}
+          onRefreshApprovalStatus={handleRefreshApprovalStatus}
+          onSaveAccessNote={handleSaveAccessNote}
+          onSignOut={handleSignOut}
         />
         <FloatingAiChatTrigger onOpen={() => setIsAiChatOpen(true)} />
         <AiChatSupportModal
@@ -420,7 +924,15 @@ export default function App() {
       {/* Global Navigation with Exit to Landing */}
       <Navbar
         currentTab={currentTab}
-        setCurrentTab={setCurrentTab}
+        setCurrentTab={(tab) => {
+          if (tab === 'bee') {
+            liveSavedCountRef.current = 0;
+            setBeePoolOverride(null);
+            setBeeStageLabel(undefined);
+            setReturnTab('dashboard');
+          }
+          setCurrentTab(tab);
+        }}
         profile={profile}
         onUpdateProfile={updateProfileFields}
         onOpenParent={() => setCurrentTab('parent')}
@@ -431,7 +943,21 @@ export default function App() {
           setAiChatContextWord(undefined);
           setIsAiChatOpen(true);
         }}
+        authUserEmail={authUser?.email}
+        authUserName={authUser?.displayName}
+        authUserPhoto={authUser?.photoURL}
+        isAdmin={isAdmin}
+        pendingRequestsCount={pendingRequestsCount}
+        syncStatus={syncStatus}
+        onSignInWithGoogle={handleSignInWithGoogle}
+        onSignOut={handleSignOut}
       />
+
+      {authErrorMsg && (
+        <div className="bg-rose-950/80 border-b border-rose-500/40 px-4 py-2 text-xs text-rose-200 text-center">
+          Google Sign-In error: {authErrorMsg}
+        </div>
+      )}
 
       {/* Main Content Router */}
       <main className="flex-1 pb-16">
@@ -459,29 +985,63 @@ export default function App() {
           />
         )}
 
+        {currentTab === 'semifinal' && (
+          <SemiFinalHub
+            preliminaryWords={words}
+            semiFinalExtraWords={SEMI_FINAL_EXTRA_WORDS}
+            progress={progress}
+            onStartBatchPractice={handleStartBatchPractice}
+            onPracticeSingleWord={handlePracticeSingleWord}
+            onStartSemiFinalBee={handleStartSemiFinalBee}
+            cloudUserEmail={authUser?.email}
+            isAdmin={isAdmin}
+            onSignInWithGoogle={handleSignInWithGoogle}
+            announcement={globalConfig?.announcement}
+          />
+        )}
+
         {currentTab === 'practice-arena' && activePracticeWords && (
           <PracticeArena
             words={activePracticeWords}
             title={practiceTitle}
             mode={practiceMode}
             profile={profile}
+            onWordAttempted={handleLiveWordAttempted}
             onFinishSession={handleFinishPracticeSession}
-            onExit={() => setCurrentTab('dashboard')}
+            onExit={() => {
+              liveSavedCountRef.current = 0;
+              const dest = returnTab === 'semifinal' ? 'semifinal' : 'dashboard';
+              setReturnTab('dashboard');
+              setCurrentTab(dest);
+            }}
           />
         )}
 
         {currentTab === 'bee' && (
           <SpellingBeeSimulator
-            allWords={words}
+            allWords={beePoolOverride || words}
             profile={profile}
+            stageLabel={beeStageLabel}
+            defaultTimerSeconds={globalConfig?.defaultTimerSeconds || 45}
+            cloudUserEmail={authUser?.email}
+            isAdmin={isAdmin}
+            onSignInWithGoogle={handleSignInWithGoogle}
+            onWordAttempted={handleLiveWordAttempted}
             onFinishBee={handleFinishBee}
-            onExit={() => setCurrentTab('dashboard')}
+            onExit={() => {
+              liveSavedCountRef.current = 0;
+              const dest = returnTab === 'semifinal' ? 'semifinal' : 'dashboard';
+              setBeePoolOverride(null);
+              setBeeStageLabel(undefined);
+              setReturnTab('dashboard');
+              setCurrentTab(dest);
+            }}
           />
         )}
 
         {currentTab === 'review' && (
           <MistakeReview
-            words={words}
+            words={allCombinedWords}
             progress={progress}
             onStartReviewSession={handleStartMistakeReview}
             onPracticeSingleWord={handlePracticeSingleWord}
@@ -502,7 +1062,7 @@ export default function App() {
         {currentTab === 'progress' && (
           <ProgressDashboard
             profile={profile}
-            words={words}
+            words={allCombinedWords}
             progress={progress}
             sessions={sessions}
             badges={badges}
@@ -521,6 +1081,13 @@ export default function App() {
             onCreateCompetitionSet={handleCreateCompetitionSet}
             onClose={() => setCurrentTab('dashboard')}
             onStartSetPractice={handleStartSetPractice}
+            isGoogleAdmin={isAdmin}
+            adminEmail={authUser?.email}
+            adminUid={authUser?.uid}
+            globalConfig={globalConfig}
+            onGlobalConfigSaved={(cfg) => setGlobalConfig(cfg)}
+            onPendingCountChange={setPendingRequestsCount}
+            onSignInWithGoogle={handleSignInWithGoogle}
           />
         )}
 
@@ -592,7 +1159,7 @@ export default function App() {
               ← Back to Overview / Showcase
             </button>
             <span>·</span>
-            <span>2,499 Official Scripps Words Active (Sheets 1–5)</span>
+            <span>2,499 Preliminary + 1,000 Semi-Final = 3,499 Official Words Active</span>
           </div>
         </div>
       </footer>

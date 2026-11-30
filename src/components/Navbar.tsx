@@ -11,6 +11,11 @@ import {
   Volume2,
   VolumeX,
   Zap,
+  Award,
+  LogIn,
+  LogOut,
+  Cloud,
+  Crown,
 } from 'lucide-react';
 import { UserProfile } from '../types/spelling';
 
@@ -24,6 +29,14 @@ interface NavbarProps {
   onOpenFastTrack?: () => void;
   onExitToLanding?: () => void;
   onOpenAiChat?: () => void;
+  authUserEmail?: string | null;
+  authUserName?: string | null;
+  authUserPhoto?: string | null;
+  isAdmin?: boolean;
+  pendingRequestsCount?: number;
+  syncStatus?: 'idle' | 'syncing' | 'synced' | 'error';
+  onSignInWithGoogle?: () => void;
+  onSignOut?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -36,6 +49,14 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenFastTrack,
   onExitToLanding,
   onOpenAiChat,
+  authUserEmail,
+  authUserName,
+  authUserPhoto,
+  isAdmin = false,
+  pendingRequestsCount = 0,
+  syncStatus = 'idle',
+  onSignInWithGoogle,
+  onSignOut,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -78,7 +99,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   )}
                 </div>
                 <p className="text-[11px] text-[#A5A5A5] hidden sm:block font-medium">
-                  Lexicon Championship Studio · 2,499 Words Active
+                  Lexicon Championship Studio · 2,499 Prelim + 1,000 Semi-Final
                 </p>
               </div>
             </div>
@@ -96,6 +117,19 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <Target className="w-3.5 h-3.5" />
               Practice Hub
+            </button>
+
+            <button
+              onClick={() => setCurrentTab('semifinal')}
+              className={`px-3.5 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                currentTab === 'semifinal'
+                  ? 'bg-gradient-to-r from-[#FF8A3D] to-[#C83E00] text-white shadow-md shadow-[#FF6A00]/30'
+                  : 'text-[#FFA05C] bg-[#FF6A00]/10 border border-[#FF6A00]/30 hover:bg-[#FF6A00]/20 hover:text-white'
+              }`}
+              title="Semi-Final Round: 2,499 Preliminary + 1,000 Additional = 3,499 Words"
+            >
+              <Award className="w-3.5 h-3.5" />
+              Semi-Final
             </button>
 
             <button
@@ -184,16 +218,15 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
           </nav>
 
-          {/* Right Action Icons: Streak, Sound, Parent */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          {/* Right Action Icons: Streak, Sound, Google Auth, Parent/Admin */}
+          <div className="flex items-center gap-2 sm:gap-2.5">
             {/* Streak Counter */}
             <div
               title={`${profile.streak} word streak! Best: ${profile.bestStreak}`}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-[#171717] border border-white/[0.08] rounded-full text-[#FF7A18]"
+              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 bg-[#171717] border border-white/[0.08] rounded-full text-[#FF7A18]"
             >
-              <Flame className="w-4 h-4 text-[#FF6A00] fill-[#FF6A00] animate-pulse" />
+              <Flame className="w-3.5 h-3.5 text-[#FF6A00] fill-[#FF6A00] animate-pulse" />
               <span className="font-bold text-xs font-mono">{profile.streak}</span>
-              <span className="text-[10px] text-[#A5A5A5] hidden sm:inline">Streak</span>
             </div>
 
             {/* Sound Toggle */}
@@ -209,18 +242,80 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
             </button>
 
-            {/* Parent Section Button */}
+            {/* Google Account / Personalized Auto-Save */}
+            {authUserEmail ? (
+              <div className="hidden sm:flex items-center gap-1.5 pl-1.5 pr-2 py-1 rounded-full bg-[#171717] border border-white/[0.1]">
+                {authUserPhoto ? (
+                  <img
+                    src={authUserPhoto}
+                    alt={authUserName || authUserEmail}
+                    className="w-6 h-6 rounded-full object-cover border border-white/20"
+                  />
+                ) : (
+                  <div className="w-6 h-6 rounded-full bg-[#FF6A00] text-white text-[10px] font-bold flex items-center justify-center">
+                    {(authUserName || authUserEmail).charAt(0).toUpperCase()}
+                  </div>
+                )}
+                <div className="flex items-center gap-1 text-[11px] font-semibold text-white max-w-[125px] truncate">
+                  {isAdmin && <Crown className="w-3 h-3 text-[#FFA05C] shrink-0" />}
+                  <span className="truncate">{authUserName || authUserEmail.split('@')[0]}</span>
+                </div>
+                <span
+                  title={
+                    syncStatus === 'syncing'
+                      ? 'Saving progress to cloud...'
+                      : 'Cloud Auto-Save Active'
+                  }
+                  className={`w-2 h-2 rounded-full ${
+                    syncStatus === 'syncing'
+                      ? 'bg-amber-400 animate-ping'
+                      : syncStatus === 'error'
+                      ? 'bg-rose-500'
+                      : 'bg-emerald-400'
+                  }`}
+                />
+                {onSignOut && (
+                  <button
+                    onClick={onSignOut}
+                    title={`Sign out (${authUserEmail})`}
+                    className="p-1 text-[#A5A5A5] hover:text-white rounded-full hover:bg-white/10 transition-colors cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            ) : (
+              onSignInWithGoogle && (
+                <button
+                  onClick={onSignInWithGoogle}
+                  className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-white text-slate-900 hover:bg-amber-50 transition-all shadow-xs cursor-pointer"
+                  title="Sign in with Google for personalized cloud auto-save or Admin access"
+                >
+                  <LogIn className="w-3.5 h-3.5 text-[#FF6A00]" />
+                  <span>Sign In</span>
+                </button>
+              )
+            )}
+
+            {/* Admin / Parent Section Button */}
             <button
               onClick={onOpenParent}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all border cursor-pointer ${
                 isParentMode
                   ? 'bg-[#FF6A00] text-white border-[#FF6A00] shadow-sm'
+                  : isAdmin
+                  ? 'bg-[#FF6A00]/15 hover:bg-[#FF6A00]/25 text-[#FFA05C] border-[#FF6A00]/40'
                   : 'bg-[#151515] hover:bg-white/[0.05] text-[#A5A5A5] hover:text-white border-white/[0.08]'
               }`}
             >
               <ShieldCheck className="w-3.5 h-3.5 text-[#FF7A18]" />
-              <span className="hidden sm:inline">Parent Hub</span>
-              <span className="sm:hidden">Parent</span>
+              <span className="hidden sm:inline">{isAdmin ? 'Admin Hub' : 'Parent Hub'}</span>
+              <span className="sm:hidden">{isAdmin ? 'Admin' : 'Parent'}</span>
+              {isAdmin && pendingRequestsCount > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold leading-tight">
+                  {pendingRequestsCount}
+                </span>
+              )}
             </button>
 
             {/* Mobile Menu Hamburger */}
@@ -261,6 +356,19 @@ export const Navbar: React.FC<NavbarProps> = ({
               className="flex items-center gap-2 p-2.5 rounded-xl text-xs font-bold bg-[#FF6A00] text-white"
             >
               <Target className="w-4 h-4" /> Practice Hub
+            </button>
+            <button
+              onClick={() => {
+                setCurrentTab('semifinal');
+                setMobileMenuOpen(false);
+              }}
+              className={`flex items-center gap-2 p-2.5 rounded-xl text-xs font-bold border ${
+                currentTab === 'semifinal'
+                  ? 'bg-[#FF6A00] text-white border-[#FF6A00]'
+                  : 'bg-[#FF6A00]/15 text-[#FFA05C] border-[#FF6A00]/40'
+              }`}
+            >
+              <Award className="w-4 h-4" /> Semi-Final (3,499)
             </button>
             <button
               onClick={() => {
@@ -309,6 +417,36 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <Sparkles className="w-4 h-4 fill-[#FF6A00] text-[#FF6A00]" />
                 <span>AI Polymath & Spelling Support</span>
               </button>
+            )}
+            {authUserEmail ? (
+              <button
+                onClick={() => {
+                  onSignOut?.();
+                  setMobileMenuOpen(false);
+                }}
+                className="col-span-2 flex items-center justify-between p-2.5 rounded-xl text-xs font-bold bg-[#171717] text-white border border-white/[0.1]"
+              >
+                <span className="flex items-center gap-1.5 truncate">
+                  <Cloud className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span className="truncate">
+                    {authUserEmail} {isAdmin ? '(Admin)' : ''}
+                  </span>
+                </span>
+                <span className="text-rose-400 ml-2 shrink-0">Sign Out</span>
+              </button>
+            ) : (
+              onSignInWithGoogle && (
+                <button
+                  onClick={() => {
+                    onSignInWithGoogle();
+                    setMobileMenuOpen(false);
+                  }}
+                  className="col-span-2 flex items-center justify-center gap-2 p-2.5 rounded-xl text-xs font-bold bg-white text-slate-900"
+                >
+                  <LogIn className="w-4 h-4 text-[#FF6A00]" />
+                  <span>Sign in with Google (Auto-Save)</span>
+                </button>
+              )
             )}
           </div>
         )}

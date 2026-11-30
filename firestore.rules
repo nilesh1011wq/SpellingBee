@@ -1,0 +1,318 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidShortId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Bootstrapped Admin uses token check only (zero DB reads, safe for list queries)
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() &&
+        (request.auth.token.email == 'parimandape@gmail.com' ||
+         request.auth.token.email == 'Parimandape@gmail.com');
+    }
+
+    // Full Admin check (includes delegated admins collection) for single-doc reads/writes
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+        (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function userExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isUserApproved(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data.approvalStatus == 'approved';
+    }
+
+    // 3. Entity Validation Blueprints (Anti-Update-Gap)
+
+    function isValidAdminRecord(data, adminUid) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'grantedBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'grantedBy', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.uid == adminUid &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        isValidId(data.grantedBy) &&
+        data.grantedBy == request.auth.uid &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'role', 'approvalStatus', 'spellerName',
+          'xp', 'level', 'streak', 'bestStreak', 'soundEnabled',
+          'voiceGender', 'speechRate', 'totalMastered',
+          'semiFinalMastered', 'prelimMastered', 'totalSessions',
+          'bestBeeRound', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL', 'role', 'approvalStatus',
+          'requestNote', 'approvedBy', 'spellerName',
+          'xp', 'level', 'streak', 'bestStreak', 'soundEnabled',
+          'voiceGender', 'speechRate', 'lastActiveDate', 'totalMastered',
+          'semiFinalMastered', 'prelimMastered', 'totalSessions',
+          'bestBeeRound', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512)) &&
+        data.role in ['admin', 'speller'] &&
+        data.approvalStatus in ['pending', 'approved', 'rejected'] &&
+        (!('requestNote' in data) || (data.requestNote is string && data.requestNote.size() <= 200)) &&
+        (!('approvedBy' in data) || (data.approvedBy is string && data.approvedBy.size() <= 128)) &&
+        data.spellerName is string && data.spellerName.size() >= 1 && data.spellerName.size() <= 80 &&
+        data.xp is int && data.xp >= 0 && data.xp <= 10000000 &&
+        data.level is int && data.level >= 1 && data.level <= 10000 &&
+        data.streak is int && data.streak >= 0 && data.streak <= 100000 &&
+        data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 100000 &&
+        data.soundEnabled is bool &&
+        data.voiceGender in ['default', 'natural', 'female', 'male'] &&
+        (data.speechRate is float || data.speechRate is int) &&
+        data.speechRate >= 0.4 && data.speechRate <= 2.0 &&
+        (!('lastActiveDate' in data) || (data.lastActiveDate is string && data.lastActiveDate.size() <= 32)) &&
+        data.totalMastered is int && data.totalMastered >= 0 && data.totalMastered <= 50000 &&
+        data.semiFinalMastered is int && data.semiFinalMastered >= 0 && data.semiFinalMastered <= 50000 &&
+        data.prelimMastered is int && data.prelimMastered >= 0 && data.prelimMastered <= 50000 &&
+        data.totalSessions is int && data.totalSessions >= 0 && data.totalSessions <= 1000000 &&
+        data.bestBeeRound is int && data.bestBeeRound >= 0 && data.bestBeeRound <= 1000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWordProgress(data, userId, wordId) {
+      return data.keys().hasAll([
+          'uid', 'wordId', 'attempts', 'correct', 'incorrect',
+          'isMastered', 'srsStage', 'nextReviewDate', 'lastAttemptDate', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'wordId', 'attempts', 'correct', 'incorrect',
+          'isMastered', 'srsStage', 'nextReviewDate', 'lastAttemptDate',
+          'lastSpelling', 'lastIsCorrect', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        isValidShortId(data.wordId) &&
+        data.wordId == wordId &&
+        data.attempts is int && data.attempts >= 0 && data.attempts <= 100000 &&
+        data.correct is int && data.correct >= 0 && data.correct <= 100000 &&
+        data.incorrect is int && data.incorrect >= 0 && data.incorrect <= 100000 &&
+        data.isMastered is bool &&
+        data.srsStage is int && data.srsStage >= 0 && data.srsStage <= 10 &&
+        data.nextReviewDate is string && data.nextReviewDate.size() >= 8 && data.nextReviewDate.size() <= 64 &&
+        data.lastAttemptDate is string && data.lastAttemptDate.size() >= 8 && data.lastAttemptDate.size() <= 64 &&
+        (!('lastSpelling' in data) || (data.lastSpelling is string && data.lastSpelling.size() <= 120)) &&
+        (!('lastIsCorrect' in data) || data.lastIsCorrect is bool) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSessionRecord(data, userId, sessionId) {
+      return data.keys().hasAll([
+          'uid', 'sessionId', 'timestamp', 'mode', 'modeTitle',
+          'roundScope', 'totalWords', 'correctWords', 'accuracy',
+          'timeSpentSec', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'sessionId', 'timestamp', 'mode', 'modeTitle',
+          'roundScope', 'totalWords', 'correctWords', 'accuracy',
+          'timeSpentSec', 'beeRoundReached', 'summaryWords', 'createdAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        isValidId(data.sessionId) &&
+        data.sessionId == sessionId &&
+        data.timestamp is string && data.timestamp.size() >= 8 && data.timestamp.size() <= 64 &&
+        data.mode in ['quick', 'challenge', 'bee', 'mistake', 'daily', 'custom'] &&
+        data.modeTitle is string && data.modeTitle.size() >= 1 && data.modeTitle.size() <= 160 &&
+        data.roundScope in ['preliminary', 'semifinal', 'combined'] &&
+        data.totalWords is int && data.totalWords >= 0 && data.totalWords <= 5000 &&
+        data.correctWords is int && data.correctWords >= 0 && data.correctWords <= 5000 &&
+        data.accuracy is int && data.accuracy >= 0 && data.accuracy <= 100 &&
+        data.timeSpentSec is int && data.timeSpentSec >= 0 && data.timeSpentSec <= 86400 &&
+        (!('beeRoundReached' in data) || (data.beeRoundReached is int && data.beeRoundReached >= 0 && data.beeRoundReached <= 1000)) &&
+        (!('summaryWords' in data) || (data.summaryWords is list && data.summaryWords.size() <= 25 && (data.summaryWords.size() == 0 || data.summaryWords[0] is map))) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidGlobalConfig(data, configId) {
+      return data.keys().hasAll([
+          'configId', 'semiFinalEnabled', 'defaultTimerSeconds',
+          'announcement', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'configId', 'semiFinalEnabled', 'defaultTimerSeconds',
+          'announcement', 'updatedBy', 'updatedAt'
+        ]) &&
+        isValidShortId(data.configId) &&
+        data.configId == configId &&
+        data.semiFinalEnabled is bool &&
+        data.defaultTimerSeconds is int && data.defaultTimerSeconds >= 10 && data.defaultTimerSeconds <= 300 &&
+        data.announcement is string && data.announcement.size() <= 400 &&
+        isValidId(data.updatedBy) &&
+        data.updatedBy == request.auth.uid &&
+        data.updatedAt is timestamp;
+    }
+
+    // 4. Connection Health Check (read-only ping)
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // 5. Admin Registry
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isBootstrappedAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(adminUid) &&
+        isBootstrappedAdmin() &&
+        isValidAdminRecord(incoming(), adminUid) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(adminUid) && isBootstrappedAdmin();
+    }
+
+    // 6. User Accounts & Subcollections (PII Isolated)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (isBootstrappedAdmin() && incoming().role in ['admin', 'speller'] && incoming().approvalStatus == 'approved') ||
+          (incoming().role == 'speller' && incoming().approvalStatus == 'pending')
+        );
+
+      allow update: if isValidId(userId) &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'role', 'approvalStatus', 'approvedBy', 'requestNote',
+              'displayName', 'photoURL', 'spellerName',
+              'xp', 'level', 'streak', 'bestStreak', 'soundEnabled',
+              'voiceGender', 'speechRate', 'lastActiveDate',
+              'totalMastered', 'semiFinalMastered', 'prelimMastered',
+              'totalSessions', 'bestBeeRound', 'updatedAt'
+            ])
+          ) ||
+          (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().approvalStatus == existing().approvalStatus &&
+            incoming().email == existing().email &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'requestNote', 'displayName', 'photoURL', 'spellerName',
+              'xp', 'level', 'streak', 'bestStreak', 'soundEnabled',
+              'voiceGender', 'speechRate', 'lastActiveDate',
+              'totalMastered', 'semiFinalMastered', 'prelimMastered',
+              'totalSessions', 'bestBeeRound', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // Subcollection: Word Progress (Master Gate + Admin Approval enforced)
+      match /wordProgress/{wordId} {
+        allow get: if isValidId(userId) && isValidShortId(wordId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isBootstrappedAdmin();
+
+        allow create: if isValidId(userId) &&
+          isValidShortId(wordId) &&
+          isOwner(userId) &&
+          userExists(userId) &&
+          (isAdmin() || isUserApproved(userId)) &&
+          isValidWordProgress(incoming(), userId, wordId) &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId) &&
+          isValidShortId(wordId) &&
+          isOwner(userId) &&
+          userExists(userId) &&
+          (isAdmin() || isUserApproved(userId)) &&
+          isValidWordProgress(incoming(), userId, wordId) &&
+          incoming().uid == existing().uid &&
+          incoming().wordId == existing().wordId &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'attempts', 'correct', 'incorrect', 'isMastered',
+            'srsStage', 'nextReviewDate', 'lastAttemptDate',
+            'lastSpelling', 'lastIsCorrect', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidShortId(wordId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Subcollection: Practice & Stage Simulator Sessions (Master Gate + Admin Approval enforced)
+      match /sessions/{sessionId} {
+        allow get: if isValidId(userId) && isValidId(sessionId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isBootstrappedAdmin();
+
+        allow create: if isValidId(userId) &&
+          isValidId(sessionId) &&
+          isOwner(userId) &&
+          userExists(userId) &&
+          (isAdmin() || isUserApproved(userId)) &&
+          isValidSessionRecord(incoming(), userId, sessionId) &&
+          incoming().createdAt == request.time;
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(sessionId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // 7. Global Competition Config (Admin writes, verified users read)
+    match /appConfig/{configId} {
+      allow get: if isValidShortId(configId) && isVerifiedUser();
+      allow list: if false;
+      allow create, update: if isValidShortId(configId) &&
+        isAdmin() &&
+        isValidGlobalConfig(incoming(), configId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidShortId(configId) && isAdmin();
+    }
+  }
+}

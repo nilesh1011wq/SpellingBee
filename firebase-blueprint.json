@@ -1,0 +1,401 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized administrator record granting Admin Hub privileges.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the administrator."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "Verified Google email address of the administrator."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Administrator display name."
+        },
+        "grantedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID of the admin who granted access."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["uid", "email", "displayName", "grantedBy", "createdAt"]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Personalized speller account with profile preferences and aggregate Semi-Final/Preliminary progress stats.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID owning this account."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "Google account email address."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Public speller display name."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 512,
+          "description": "Google avatar URL."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "speller"],
+          "description": "Account role (speller by default, admin for authorized admins)."
+        },
+        "approvalStatus": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"],
+          "description": "Admin approval state controlling independent workspace access."
+        },
+        "requestNote": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Optional learner note/grade submitted when requesting access."
+        },
+        "approvedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID of admin who approved or reviewed this account."
+        },
+        "spellerName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Custom in-app speller display name."
+        },
+        "xp": {
+          "type": "integer",
+          "description": "Total earned experience points."
+        },
+        "level": {
+          "type": "integer",
+          "description": "Current speller level."
+        },
+        "streak": {
+          "type": "integer",
+          "description": "Current active correct streak."
+        },
+        "bestStreak": {
+          "type": "integer",
+          "description": "Highest achieved streak."
+        },
+        "soundEnabled": {
+          "type": "boolean",
+          "description": "Audio pronunciation enabled flag."
+        },
+        "voiceGender": {
+          "type": "string",
+          "enum": ["default", "natural", "female", "male"],
+          "description": "Preferred US pronouncer voice profile."
+        },
+        "speechRate": {
+          "type": "number",
+          "description": "Preferred speech synthesis playback rate."
+        },
+        "lastActiveDate": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "YYYY-MM-DD date of last spelling activity."
+        },
+        "totalMastered": {
+          "type": "integer",
+          "description": "Aggregate count of mastered words across all rounds."
+        },
+        "semiFinalMastered": {
+          "type": "integer",
+          "description": "Aggregate count of mastered Semi-Final additional words."
+        },
+        "prelimMastered": {
+          "type": "integer",
+          "description": "Aggregate count of mastered Preliminary round words."
+        },
+        "totalSessions": {
+          "type": "integer",
+          "description": "Total completed practice and stage simulator sessions."
+        },
+        "bestBeeRound": {
+          "type": "integer",
+          "description": "Highest stage round reached in Spelling Bee Simulator."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of account creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile or stats sync."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "role",
+        "approvalStatus",
+        "spellerName",
+        "xp",
+        "level",
+        "streak",
+        "bestStreak",
+        "soundEnabled",
+        "voiceGender",
+        "speechRate",
+        "totalMastered",
+        "semiFinalMastered",
+        "prelimMastered",
+        "totalSessions",
+        "bestBeeRound",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WordProgressRecord": {
+      "title": "WordProgressRecord",
+      "description": "Per-word spaced-repetition and mastery state for a single speller.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "wordId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Word identifier (e.g. sf-1 or w-1)."
+        },
+        "attempts": {
+          "type": "integer",
+          "description": "Total spelling attempts for this word."
+        },
+        "correct": {
+          "type": "integer",
+          "description": "Correct attempt count."
+        },
+        "incorrect": {
+          "type": "integer",
+          "description": "Incorrect attempt count."
+        },
+        "isMastered": {
+          "type": "boolean",
+          "description": "Whether the word is mastered."
+        },
+        "srsStage": {
+          "type": "integer",
+          "description": "Spaced repetition stage (0 to 6)."
+        },
+        "nextReviewDate": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "ISO timestamp for next scheduled SRS review."
+        },
+        "lastAttemptDate": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "ISO timestamp of most recent attempt."
+        },
+        "lastSpelling": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Most recent spelling entered by the speller."
+        },
+        "lastIsCorrect": {
+          "type": "boolean",
+          "description": "Whether the most recent attempt was correct."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "uid",
+        "wordId",
+        "attempts",
+        "correct",
+        "incorrect",
+        "isMastered",
+        "srsStage",
+        "nextReviewDate",
+        "lastAttemptDate",
+        "updatedAt"
+      ]
+    },
+    "SessionRecord": {
+      "title": "SessionRecord",
+      "description": "Completed practice or Semi-Final Stage Simulator session record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "sessionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique session identifier."
+        },
+        "timestamp": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Client ISO timestamp when session completed."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["quick", "challenge", "bee", "mistake", "daily", "custom"],
+          "description": "Practice or stage simulator mode."
+        },
+        "modeTitle": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Human-readable title of the session."
+        },
+        "roundScope": {
+          "type": "string",
+          "enum": ["preliminary", "semifinal", "combined"],
+          "description": "Word syllabus scope covered in this session."
+        },
+        "totalWords": {
+          "type": "integer",
+          "description": "Number of words attempted."
+        },
+        "correctWords": {
+          "type": "integer",
+          "description": "Number of words spelled correctly."
+        },
+        "accuracy": {
+          "type": "integer",
+          "description": "Accuracy percentage (0-100)."
+        },
+        "timeSpentSec": {
+          "type": "integer",
+          "description": "Duration in seconds."
+        },
+        "beeRoundReached": {
+          "type": "integer",
+          "description": "Stage round reached during Bee Simulator."
+        },
+        "summaryWords": {
+          "type": "array",
+          "description": "Up to 25 sampled words from this session."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of session persistence."
+        }
+      },
+      "required": [
+        "uid",
+        "sessionId",
+        "timestamp",
+        "mode",
+        "modeTitle",
+        "roundScope",
+        "totalWords",
+        "correctWords",
+        "accuracy",
+        "timeSpentSec",
+        "createdAt"
+      ]
+    },
+    "GlobalCompetitionConfig": {
+      "title": "GlobalCompetitionConfig",
+      "description": "Admin-managed Semi-Final competition configuration and banner announcement.",
+      "type": "object",
+      "properties": {
+        "configId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Configuration document identifier."
+        },
+        "semiFinalEnabled": {
+          "type": "boolean",
+          "description": "Whether Semi-Final Stage Simulator is active."
+        },
+        "defaultTimerSeconds": {
+          "type": "integer",
+          "description": "Recommended stage timer duration in seconds."
+        },
+        "announcement": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Optional championship notice displayed to learners."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Admin UID who last updated config."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of config update."
+        }
+      },
+      "required": [
+        "configId",
+        "semiFinalEnabled",
+        "defaultTimerSeconds",
+        "announcement",
+        "updatedBy",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Authorized administrator registry managed by the bootstrapped admin."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Personalized speller account profile and aggregated progress summary."
+    },
+    "/users/{userId}/wordProgress/{wordId}": {
+      "schema": { "$ref": "#/entities/WordProgressRecord" },
+      "description": "Individual word mastery and spaced repetition state for each speller."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/SessionRecord" },
+      "description": "Recorded practice and Semi-Final Stage Simulator sessions for each speller."
+    },
+    "/appConfig/{configId}": {
+      "schema": { "$ref": "#/entities/GlobalCompetitionConfig" },
+      "description": "Admin-controlled competition settings readable by authenticated users."
+    }
+  }
+}
