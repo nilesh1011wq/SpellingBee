@@ -31,6 +31,7 @@ import {
   isSpeechRecognitionSupported,
   getUsPronunciationInfo,
   maskWordInText,
+  formatPersonalizedWordPrompt,
 } from '../utils/audio';
 
 interface PracticeArenaProps {
@@ -118,7 +119,11 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     // Play pronunciation after small delay
     const timer = setTimeout(() => {
       if (profile.soundEnabled) {
-        speakWord(currentWord.word, { rate: profile.speechRate });
+        const spokenPrompt =
+          profile.announceNameInPractice !== false
+            ? formatPersonalizedWordPrompt(profile, currentWord.word)
+            : currentWord.word;
+        speakWord(spokenPrompt, { rate: profile.speechRate });
       }
     }, 450);
 

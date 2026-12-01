@@ -48,6 +48,7 @@ interface DashboardProps {
   onOpenFastTrackSettings: () => void;
   onUpdateFastTrackSettings?: (settings: FastTrackSettings) => void;
   onOpenAiChat?: () => void;
+  onOpenProfileSettings?: () => void;
 }
 
 export const Dashboard: React.FC<DashboardProps> = ({
@@ -67,6 +68,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onOpenFastTrackSettings,
   onUpdateFastTrackSettings,
   onOpenAiChat,
+  onOpenProfileSettings,
 }) => {
   // Compute analytics
   const totalAttempts = Object.values(progress).reduce((acc, p) => acc + p.attempts, 0);
@@ -160,6 +162,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 >
                   <Sparkles className="w-4 h-4 shrink-0" />
                   <span>Ask Gemini AI Coach</span>
+                </button>
+              )}
+
+              {onOpenProfileSettings && (
+                <button
+                  type="button"
+                  onClick={onOpenProfileSettings}
+                  className="px-4 py-3 bg-white/[0.05] hover:bg-white/[0.11] text-[#E5E5EC] hover:text-white rounded-xl font-bold text-sm border border-white/[0.1] transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  title="Customize how the pronouncer says your unique name"
+                >
+                  <Volume2 className="w-4 h-4 text-[#FFA05C] shrink-0" />
+                  <span>My Voice Name: {spellerName}</span>
                 </button>
               )}
             </div>
