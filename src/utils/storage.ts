@@ -40,16 +40,16 @@ const DEFAULT_PROFILE: UserProfile = {
   name: 'Champion Speller',
   spokenName: '',
   announceNameInPractice: true,
-  xp: 180,
-  level: 2,
-  streak: 3,
-  bestStreak: 7,
+  xp: 0,
+  level: 1,
+  streak: 0,
+  bestStreak: 0,
   lastActiveDate: new Date().toISOString().split('T')[0],
   soundEnabled: true,
   voiceGender: 'natural',
   speechRate: 0.9,
   fastTrackSettings: DEFAULT_FAST_TRACK,
-  todayCompletedCount: 4,
+  todayCompletedCount: 0,
 };
 
 export interface UserVoicePersonalization {
@@ -176,24 +176,31 @@ export const loadWords = (): SpellingWord[] => {
           if (Array.isArray(legacyParsed)) {
             const customOnly = legacyParsed.filter((w) => w.custom);
             if (customOnly.length > 0) {
-              const merged = [...INITIAL_WORDS, ...customOnly];
-              localStorage.setItem(STORAGE_KEYS.WORDS, JSON.stringify(merged));
-              return merged;
+              localStorage.setItem(STORAGE_KEYS.WORDS, JSON.stringify(customOnly));
+              return [...INITIAL_WORDS, ...customOnly];
             }
           }
+          localStorage.removeItem(STORAGE_KEYS.WORDS_LEGACY);
         }
       } catch {
         // ignore
       }
-      localStorage.setItem(STORAGE_KEYS.WORDS, JSON.stringify(INITIAL_WORDS));
       return INITIAL_WORDS;
     }
     const parsed: SpellingWord[] = JSON.parse(raw);
     if (!Array.isArray(parsed) || parsed.length === 0) return INITIAL_WORDS;
 
-    // Preserve any custom words added by user, while keeping new INITIAL_WORDS
+    // Preserve only custom words added by user, avoiding duplicating 2,499 INITIAL_WORDS in localStorage
     const customWords = parsed.filter((w) => w.custom);
     if (customWords.length === 0) {
+      // Clean up legacy full-syllabus blob to reclaim ~1.5MB of localStorage
+      if (parsed.length > 100) {
+        try {
+          localStorage.removeItem(STORAGE_KEYS.WORDS);
+        } catch {
+          // ignore
+        }
+      }
       return INITIAL_WORDS;
     }
     const initialIds = new Set(INITIAL_WORDS.map((w) => w.id));
@@ -206,7 +213,12 @@ export const loadWords = (): SpellingWord[] => {
 
 export const saveWords = (words: SpellingWord[]) => {
   try {
-    localStorage.setItem(STORAGE_KEYS.WORDS, JSON.stringify(words));
+    const customOnly = words.filter((w) => w.custom);
+    if (customOnly.length === 0) {
+      localStorage.removeItem(STORAGE_KEYS.WORDS);
+    } else {
+      localStorage.setItem(STORAGE_KEYS.WORDS, JSON.stringify(customOnly));
+    }
   } catch {
     // ignore
   }

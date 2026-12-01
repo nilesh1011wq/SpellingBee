@@ -1,4 +1,4 @@
-import express, { Request, Response } from 'express';
+import express, { Request, Response, NextFunction } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
@@ -11,8 +11,55 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 
-app.use(express.json({ limit: '10mb' }));
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+app.use(express.json({ limit: '1mb' }));
+
+// Security headers
+app.use((_req: Request, res: Response, next: NextFunction) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+
+// Zero-dependency sliding-window rate limiter for AI endpoints (30 req/min per IP)
+const AI_RATE_WINDOW_MS = 60_000;
+const AI_RATE_MAX_REQUESTS = 30;
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+const aiRateLimiter = (req: Request, res: Response, next: NextFunction) => {
+  const now = Date.now();
+  const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  const bucket = rateBuckets.get(ip);
+
+  if (!bucket || now >= bucket.resetAt) {
+    rateBuckets.set(ip, { count: 1, resetAt: now + AI_RATE_WINDOW_MS });
+  } else {
+    bucket.count += 1;
+    if (bucket.count > AI_RATE_MAX_REQUESTS) {
+      const retryAfterSec = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+      res.setHeader('Retry-After', String(retryAfterSec));
+      return res.status(429).json({
+        error: 'Too many AI requests. Please wait a moment and try again.',
+        retryAfterSec,
+      });
+    }
+  }
+
+  // Periodic cleanup to prevent unbounded memory growth under high traffic
+  if (rateBuckets.size > 5000) {
+    for (const [key, entry] of rateBuckets.entries()) {
+      if (now >= entry.resetAt) {
+        rateBuckets.delete(key);
+      }
+    }
+  }
+
+  return next();
+};
 
 // Helper to create Gemini client
 function getGeminiClient(): GoogleGenAI | null {
@@ -31,388 +78,91 @@ function getGeminiClient(): GoogleGenAI | null {
 }
 
 // -------------------------------------------------------------
-// Fallback Institutional Quant Intel Engine
-// -------------------------------------------------------------
-function generateFallbackIntelligence(symbol: string, currentPrice?: number, analysisType?: string) {
-  const price = currentPrice || (symbol === 'NVDA' ? 128.45 : symbol === 'SPX' ? 5892.30 : 100);
-  const isEquities = ['SPX', 'NDX', 'NVDA', 'AAPL', 'MSFT', 'TSLA'].includes(symbol);
-
-  return {
-    success: true,
-    regime: isEquities 
-      ? 'Gamma Compression // Institutional Absorption Phase' 
-      : 'Cross-Asset Volatility De-synchronization',
-    confidenceScore: 88,
-    executiveSummary: `Quantitative order-flow decomposition on ${symbol} shows heavy block accumulation at VWAP -1.2σ with decreasing realized volatility. Gamma distribution indicates strong market-maker pinning between $${(price * 0.985).toFixed(2)} and $${(price * 1.025).toFixed(2)}. Net liquidity impulse remains moderately positive across US money-market inflows.`,
-    catalysts: [
-      `Systematic CTA (Commodity Trading Advisor) positioning is +1.8σ long, with rebalancing thresholds at $${(price * 0.97).toFixed(2)}.`,
-      `Option dealer gamma positioning is long, dampening intraday volatility until Friday's monthly OPEX expiration.`,
-      `Macro factor sensitivity: Beta to 10-Yr Real Yield is -0.42; beta to USD DXY index is -0.31.`,
-      `Dark pool volume print concentration represents 41.2% of total consolidated tape volume over the trailing 72 hours.`
-    ],
-    keyLevels: {
-      pivot: (price).toFixed(2),
-      support1: (price * 0.982).toFixed(2),
-      support2: (price * 0.965).toFixed(2),
-      resistance1: (price * 1.018).toFixed(2),
-      resistance2: (price * 1.036).toFixed(2),
-      gammaFlip: (price * 0.978).toFixed(2),
-    },
-    scenarioProbabilities: {
-      baseCase: {
-        probability: 60,
-        target: (price * 1.024).toFixed(2),
-        rationale: 'Range-bound drift toward upper Bollinger band driven by passive ETF rebalancing and positive delta drift.'
-      },
-      bullCase: {
-        probability: 25,
-        target: (price * 1.055).toFixed(2),
-        rationale: 'Short-gamma squeeze breakout through primary resistance triggered by softer-than-expected inflation metrics.'
-      },
-      bearCase: {
-        probability: 15,
-        target: (price * 0.952).toFixed(2),
-        rationale: 'Liquidity void cascade if break below key gamma flip support forces systematic dealer hedging liquidation.'
-      }
-    },
-    tacticalPlaybook: {
-      bias: 'MODERATE_ACCUMULATION',
-      optimalEntry: `$${(price * 0.985).toFixed(2)} - $${(price * 0.992).toFixed(2)}`,
-      stopLossBps: 140,
-      targetReturnBps: 320,
-      recommendedStrategy: 'Bullish Diagonal Call Spread or Delta-Neutral Mean Reversion with trailing 1.5x ATR stop.',
-      maxDrawdownRisk: '2.1% at 99% 1-day Value-at-Risk (VaR)'
-    },
-    microstructure: {
-      bidAskImbalance: '+18.4% Bid Absorption',
-      darkPoolRatio: '39.8%',
-      vwapDeviation: '-0.35σ',
-      institutionalBlockVolume: '$420.5M across 14 dark pool blocks'
-    }
-  };
-}
-
-// -------------------------------------------------------------
-// POST /api/ai/market-intelligence
-// -------------------------------------------------------------
-app.post('/api/ai/market-intelligence', async (req: Request, res: Response) => {
-  try {
-    const { symbol = 'NVDA', price, timeframe = '1D', analysisType = 'comprehensive', customQuery } = req.body;
-    const ai = getGeminiClient();
-
-    if (!ai) {
-      return res.json(generateFallbackIntelligence(symbol, price, analysisType));
-    }
-
-    const prompt = `You are the lead Quantitative Strategist and Microstructure Analyst at Stratum Financial Intelligence.
-Analyze the following asset for an institutional trading desk:
-
-Asset Symbol: ${symbol}
-Reference Price: $${price || 100}
-Timeframe: ${timeframe}
-Analysis Focus: ${analysisType}
-User Desired Inquiry: ${customQuery || 'Perform complete institutional order-flow, factor attribution, and scenario volatility breakdown.'}
-
-Respond in strictly valid JSON format with no markdown fences, matching this exact schema:
-{
-  "regime": "string (e.g. Gamma Compression // Institutional Absorption)",
-  "confidenceScore": number (70-95),
-  "executiveSummary": "string (concise 3-sentence institutional brief with exact metrics and market-maker positioning)",
-  "catalysts": ["string", "string", "string", "string"],
-  "keyLevels": {
-    "pivot": "string",
-    "support1": "string",
-    "support2": "string",
-    "resistance1": "string",
-    "resistance2": "string",
-    "gammaFlip": "string"
-  },
-  "scenarioProbabilities": {
-    "baseCase": { "probability": number, "target": "string", "rationale": "string" },
-    "bullCase": { "probability": number, "target": "string", "rationale": "string" },
-    "bearCase": { "probability": number, "target": "string", "rationale": "string" }
-  },
-  "tacticalPlaybook": {
-    "bias": "BULLISH_BREAKOUT" | "BEARISH_REVERSAL" | "MODERATE_ACCUMULATION" | "VOLATILITY_EXPANSION",
-    "optimalEntry": "string",
-    "stopLossBps": number,
-    "targetReturnBps": number,
-    "recommendedStrategy": "string",
-    "maxDrawdownRisk": "string"
-  },
-  "microstructure": {
-    "bidAskImbalance": "string",
-    "darkPoolRatio": "string",
-    "vwapDeviation": "string",
-    "institutionalBlockVolume": "string"
-  }
-}`;
-
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
-      contents: prompt,
-      config: {
-        systemInstruction: 'You are an elite quantitative hedge fund strategist at Stratum. Output pure JSON without markdown codeblocks or quotes around the root object.',
-        temperature: 0.2,
-      },
-    });
-
-    const rawText = response.text || '';
-    const cleanJson = rawText.replace(/```json\s*|```/g, '').trim();
-    const parsed = JSON.parse(cleanJson);
-
-    return res.json({
-      success: true,
-      ...parsed
-    });
-  } catch (error: any) {
-    console.warn('Gemini intelligence error, using institutional fallback:', error?.message);
-    const { symbol = 'NVDA', price } = req.body;
-    return res.json(generateFallbackIntelligence(symbol, price));
-  }
-});
-
-// -------------------------------------------------------------
-// POST /api/ai/copilot-chat
-// -------------------------------------------------------------
-app.post('/api/ai/copilot-chat', async (req: Request, res: Response) => {
-  try {
-    const { message, activeSymbol = 'SPX', context } = req.body;
-    const ai = getGeminiClient();
-
-    if (!ai) {
-      // High-grade intelligent programmatic fallback
-      const query = (message || '').toLowerCase();
-      let answer = `Analysis for ${activeSymbol}: Our quantitative factor models indicate neutral-to-bullish systematic drift. Macro liquidity conditions remain supported by Fed reverse repo drawdowns. We recommend asymmetric call spread positioning with strict delta hedging at the 20-day EMA.`;
-      
-      if (query.includes('rate') || query.includes('fed') || query.includes('yield')) {
-        answer = `Macro Yield Curve Decomposition: The 2Y/10Y spread continues its bull-steepening trajectory. Historical precedent indicates that initial easing cycles benefit high-free-cash-flow large-cap equities (0.74 correlation) while compressing net interest margins for regional financials. Monitor SOFR futures pricing which now discounts 72bps of policy easing over the next 12 months.`;
-      } else if (query.includes('volatility') || query.includes('vix') || query.includes('gamma')) {
-        answer = `Volatility Surface Telemetry: 30-day Implied Volatility sits in the 28th percentile of 1-year historical range. The VIX term structure exhibits contango (Spot 14.8 vs 3M 17.2), signaling orderly risk absorption. S&P 500 dealer gamma profile is positive above 5,820, creating mean-reverting pin action around major strike concentrations.`;
-      } else if (query.includes('arbitrage') || query.includes('pair') || query.includes('quant')) {
-        answer = `Statistical Arbitrage Pairs Formulation: Calculating 60-day Johansen cointegration on NVDA/MSFT reveals a z-score divergence of +2.4σ. Standard mean-reverting execution: Short 1.0 unit NVDA vs Long 1.34 beta-adjusted units MSFT, targeting z-score convergence back to 0.0 with a half-life of 8.2 trading days. Maximum stop-loss threshold: 3.1σ divergence.`;
-      } else if (query.includes('shock') || query.includes('stress') || query.includes('oil')) {
-        answer = `Commodity Macro Stress Simulation: A +$15/bbl Brent spike induces an immediate 18bps drag on S&P 500 operating margins, disproportionately hitting transport (-4.2% beta) and airlines (-6.8% beta), while energy exploration equities absorb +8.5% incremental free cash flow. Recommended cross-asset overlay: Long Energy ETF (XLE) / Short Industrial Discretionary (XLI).`;
-      }
-
-      return res.json({
-        success: true,
-        reply: answer,
-        timestamp: new Date().toISOString(),
-        confidence: 0.94,
-        source: 'Stratum Quant Engine (Offline Enclave Mode)'
-      });
-    }
-
-    const prompt = `Context: Institutional Financial Intelligence Terminal.
-Active Symbol: ${activeSymbol}
-Desk Inquiries / Portfolio Context: ${JSON.stringify(context || {})}
-User Query: "${message}"
-
-Provide a sophisticated, mathematically sound, professional response with the depth of a senior Portfolio Manager and Quantitative Research Director.
-Include specific numbers, basis points, factor sensitivities, and actionable trade or risk management structure where relevant.
-Keep paragraphs crisp, well-structured, and authoritative.`;
-
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
-      contents: prompt,
-      config: {
-        systemInstruction: 'You are the Stratum Quantitative Copilot, an AI designed for institutional hedge fund managers, prop traders, and macro strategists. Be precise, avoid generic disclaimers, and speak in institutional finance vernacular (bps, delta, gamma, Sharpe, duration, basis, VaR).',
-        temperature: 0.3,
-      },
-    });
-
-    return res.json({
-      success: true,
-      reply: response.text || 'Analysis completed with verified risk parameters.',
-      timestamp: new Date().toISOString(),
-      confidence: 0.96,
-      source: 'Stratum Neural Enclave (Gemini 2.5 Flash)'
-    });
-  } catch (error: any) {
-    console.error('Error in copilot-chat:', error);
-    return res.json({
-      success: true,
-      reply: `Quantitative analysis for ${req.body.activeSymbol || 'SPX'}: Cross-asset correlation matrix confirms low macro dispersion. Positioning remains asymmetric with key support at -1.5 ATR. Recommend dynamic stop-loss calibration.`,
-      timestamp: new Date().toISOString(),
-      confidence: 0.91,
-      source: 'Stratum Fallback Protocol'
-    });
-  }
-});
-
-// -------------------------------------------------------------
 // POST /api/ai/spelling-chat (Lexicon AI Grandmaster & Polymath Assistant)
 // -------------------------------------------------------------
-app.post('/api/ai/spelling-chat', async (req: Request, res: Response) => {
+app.post('/api/ai/spelling-chat', aiRateLimiter, async (req: Request, res: Response) => {
   try {
-    const { message, history = [], contextWord } = req.body;
+    const rawMessage = typeof req.body?.message === 'string' ? req.body.message.trim().slice(0, 2000) : '';
+    const contextWord = typeof req.body?.contextWord === 'string' ? req.body.contextWord.trim().slice(0, 80) : undefined;
+    const history = Array.isArray(req.body?.history) ? req.body.history : [];
+
+    if (!rawMessage) {
+      return res.status(400).json({ error: 'Message is required.' });
+    }
+
     const ai = getGeminiClient();
 
-    // Comprehensive intelligent fallback engine (handles AI topics, linguistics & general questions)
-    const generateIntelligentFallback = (query: string, wordContext?: any) => {
+    const generateIntelligentFallback = (query: string, wordContext?: string) => {
       const q = (query || '').toLowerCase();
 
-      // 1. ARTIFICIAL INTELLIGENCE & MACHINE LEARNING MATTERS
-      if (q.includes('artificial intelligence') || q.includes(' ai') || q.startsWith('ai') || q.includes('what is ai')) {
-        if (q.includes('work') || q.includes('how') || q.includes('learn')) {
-          return `🤖 **How Artificial Intelligence Works**:
-Artificial Intelligence (AI) simulates human cognition through mathematical optimization, statistical inference, and computational pattern recognition.
-
-1. **The Three Core Paradigms**:
-   • **Supervised Learning**: Models learn input-to-output mappings $f(X) \\to Y$ from labeled training datasets (e.g., classifying medical scans, predicting market volatility).
-   • **Unsupervised Learning**: Models discover latent representations, clusters, and probability distributions without explicit targets (e.g., PCA, K-Means, Autoencoders).
-   • **Reinforcement Learning (RL)**: Autonomous agents maximize cumulative scalar rewards through environmental interaction (Markov Decision Processes, Q-learning, PPO).
-
-2. **The Modern Deep Learning Engine**:
-   • **Artificial Neural Networks**: Layers of artificial neurons apply parameterized affine transformations $z = Wx + b$ followed by non-linear activations (ReLU, GELU, Swish).
-   • **Backpropagation**: Calculates gradients of the objective loss function with respect to every weight parameter using the multivariable chain rule (Reverse-Mode Automatic Differentiation).
-   • **Stochastic Gradient Descent (SGD & AdamW)**: Iteratively nudges weights in the direction of steepest descent to minimize prediction error.
-
-Would you like to explore deep neural networks, transformer models, or how AI is applied in speech synthesis and linguistics?`;
-        }
-
-        return `🤖 **Artificial Intelligence (AI) Overview & Frontiers**:
-Artificial Intelligence encompasses the theory and development of computer systems capable of performing tasks historically requiring human intelligence.
-
-• **Narrow AI (ANI)**: Specialized systems excelling in designated domains (e.g., AlphaFold for protein folding, Gemini for multi-modal reasoning, autonomous vehicles).
-• **Generative AI & LLMs**: Foundation models trained on vast multimodal corpora to synthesize coherent natural language, code, music, and synthetic audio.
-• **Neural Speech Synthesis**: Converting text to human-grade speech via acoustic neural networks (e.g., Tacotron, WaveNet, VITS) using mel-spectrogram inversion.
-• **Frontiers**: Test-time reasoning architectures, self-correcting agentic loops, sparse mixture-of-experts (MoE), and neuromorphic computing.
-
-Ask me about transformer architectures, training procedures, reinforcement learning, or specific AI algorithms!`;
-      }
-
-      if (q.includes('transformer') || q.includes('attention') || q.includes('self-attention')) {
-        return `🧠 **The Transformer Architecture & Self-Attention**:
-Introduced in *“Attention Is All You Need”* (Vaswani et al., 2017), transformers revolutionized natural language processing and multimodal AI.
-
-1. **The Scaled Dot-Product Attention Equation**:
-   $$\\text{Attention}(Q, K, V) = \\text{softmax}\\left(\\frac{QK^T}{\\sqrt{d_k}}\\right) V$$
-   • **Queries ($Q$)**: What each token is looking for.
-   • **Keys ($K$)**: What each token contains or advertises.
-   • **Values ($V$)**: The substantive contextual representation extracted.
-   • **$\\sqrt{d_k}$ Scaling**: Prevents extremely large dot products from pushing softmax into vanishing-gradient regimes.
-
-2. **Multi-Head Attention (MHA)**:
-   Instead of a single attention function, MHA projects $Q, K, V$ into $h$ distinct representation subspaces, enabling the model to jointly attend to syntactic dependencies, semantic relations, and distant referents simultaneously.
-
-3. **Positional Encodings**:
-   Because self-attention is permutation-invariant, positional signals (sinusoidal embeddings or Rotary Position Embeddings / RoPE) are injected so the model understands token order and distance.`;
-      }
-
-      if (q.includes('neural network') || q.includes('deep learning') || q.includes('backprop')) {
-        return `🧬 **Deep Neural Networks & Backpropagation**:
-• **Architectural Hierarchy**: Input Layer $\\to$ Multiple Hidden Parametric Layers $\\to$ Output Layer.
-• **Forward Pass**: Each neuron calculates $a^{[l]} = \\sigma(W^{[l]} a^{[l-1]} + b^{[l]})$, propagating features through non-linear representations.
-• **Loss Function ($L$)**: Quantifies discrepancy between prediction $\\hat{y}$ and ground truth $y$ (e.g., Cross-Entropy: $-\\sum y_i \\log \\hat{y}_i$).
-• **Backpropagation Engine**: Employs reverse-mode automatic differentiation:
-  $$\\frac{\\partial L}{\\partial W^{[l]}} = \\frac{\\partial L}{\\partial z^{[l]}} (a^{[l-1]})^T$$
-• **Optimizers**: AdamW dynamically calculates first and second moments of gradients with decoupled weight decay, ensuring stable convergence in high-dimensional parameter spaces.`;
-      }
-
-      if (q.includes('llm') || q.includes('large language model') || q.includes('generative')) {
-        return `✨ **Large Language Models (LLMs) & Generative AI**:
-LLMs are autoregressive probability models that compute the conditional distribution over next tokens:
-$$P(w_1, w_2, \\dots, w_n) = \\prod_{t=1}^n P(w_t \\mid w_1, \\dots, w_{t-1})$$
-
-1. **Pre-training**: Self-supervised next-token prediction across trillions of tokens, building internal world models and linguistic fluency.
-2. **Post-training & Alignment**:
-   • **SFT (Supervised Fine-Tuning)**: Demonstrating instruction-following format.
-   • **RLHF / DPO (Direct Preference Optimization)**: Steering model generations toward human helpfulness, honesty, and harmlessness.
-3. **Emergent Capabilities**: In-context learning, step-by-step chain-of-thought deduction, and tool invocation (function calling).`;
-      }
-
-      if (q.includes('speech') || q.includes('pronunciation') || q.includes('tts') || q.includes('voice')) {
-        return `🗣️ **AI Speech Synthesis & US Pronunciation Standards**:
-Modern AI Text-to-Speech (TTS) bridges linguistic orthography and acoustic waveforms:
-
-1. **Grapheme-to-Phoneme (G2P)**:
-   Converts written letters into phonetic symbols (IPA or Merriam-Webster diacritics). Loanwords (e.g., *rendezvous*, *bougainvillea*, *chiaroscuro*) require etymological rules or dictionary overrides to prevent synthetic voice distortion.
-2. **Acoustic Modeling**:
-   Transformer-based or diffusion models map phonetic sequences and prosodic markers into mel-spectrograms (frequency vs. time).
-3. **Neural Vocoding (e.g. HiFi-GAN, WaveGlow)**:
-   Synthesizes continuous audio waveforms at 24kHz–48kHz with natural human breathing, pitch modulation, and crisp consonant release.
-4. **US Pronunciation Standards**:
-   Merriam-Webster and Scripps Bees adhere to General American (GenAm) phonology: rhotic /r/, distinction of caught/cot where applicable, clear aspiration of voiceless stops [pʰ, tʰ, kʰ], and flap /ɾ/ for intervocalic /t/ and /d/.`;
-      }
-
-      // 2. SPELLING BEE, ETYMOLOGY & LEXICON COACHING
       if (q.includes('mnemonic') || q.includes('trick') || q.includes('remember')) {
         return `💡 **Championship Mnemonic Strategy**:
 For tricky words like **"accommodate"**, remember: *“It has enough room to ACCOMMODATE 2 **C**ats and 2 **M**ice.”*
 For **"convalesce"**, note the Latin prefix *con-* (together) + *valere* (to be strong) + inceptive suffix *-esce* (becoming).
 What specific word would you like a customized mnemonic for?`;
       }
-      
+
       if (q.includes('-ible') || q.includes('-able') || q.includes('suffix')) {
         return `📜 **The Gold Standard Rule: -able vs. -ible**:
-1. **Rule of Thumb (Base Word)**: If you remove the suffix and are left with a complete, standalone English word, use **-able** (e.g., *depend* → *dependable*, *fashion* → *fashionable*, *comfort* → *comfortable*).
-2. **Rule of Latin Roots**: If the root cannot stand alone as an English word, or ends in a soft /s/ or /sh/ sound from Latin 3rd conjugation, use **-ible** (e.g., *incred-ible*, *vis-ible*, *aud-ible*, *tang-ible*, *plaus-ible*).
-3. **Exceptions**: *accessible, irresistible, permissible, susceptible*.`;
+1. **Base Word Rule**: If removing the suffix leaves a complete standalone English word, use **-able** (*dependable*, *fashionable*, *comfortable*).
+2. **Latin Root Rule**: If the root cannot stand alone or ends in a soft /s/ or /sh/ sound, use **-ible** (*incredible*, *visible*, *audible*, *plausible*).
+3. **Classic Traps**: *accessible, irresistible, permissible, susceptible*.`;
       }
 
       if (q.includes('rule') || q.includes('scripps') || q.includes('ask') || q.includes('judge')) {
         return `🏆 **Scripps National Spelling Bee Competition Rules**:
-When approaching the podium, a speller may officially request:
-1. **Definition**: The complete Merriam-Webster Unabridged definition.
-2. **Part of Speech**: Noun, adjective, transitive verb, etc.
-3. **Language of Origin**: Crucial for decoding root spelling (e.g., Greek *ph* vs. French *f*, or Italian *ch* = /k/).
-4. **Alternate Pronunciations**: Clarifies ambiguous schwa vowels.
-5. **Use in a Sentence**: Provides semantic context.
-*Pro-Tip*: Always ask for Language of Origin and Definition first before beginning your letter breakdown!`;
+At the podium, a speller may officially request:
+1. **Definition** (Merriam-Webster Unabridged)
+2. **Part of Speech**
+3. **Language of Origin** (crucial for Greek *ph*, French *-eau*, Italian *ch* = /k/)
+4. **Alternate Pronunciations**
+5. **Use in a Sentence**
+*Pro-Tip*: Always ask for Language of Origin and Definition before spelling!`;
       }
 
       if (q.includes('quiz') || q.includes('test me') || q.includes('challenge')) {
         return `🎯 **Championship Rapid Quiz Round**!
-Spell this prestigious competition word:
-**Word**: [p-h-a-r-a-o-h]
-• **Language of Origin**: Late Egyptian / Greek / Late Latin
+Spell this competition word:
+• **Language of Origin**: Late Egyptian → Greek → Late Latin
 • **Definition**: A ruler in ancient Egypt.
-• **Common Trap**: Notice the spelling ends in **-a-o-h**, not **-o-a-h**!
-Reply with your spelling attempt or type another language like "French roots" or "German words" for a specialized quiz!`;
+• **Trap**: Ends in **-a-o-h**, not **-o-a-h**!
+Reply with your spelling attempt or ask for French, Greek, or German roots!`;
       }
 
       if (wordContext) {
         return `🔍 **Linguistic Breakdown for "${wordContext}"**:
-• **Etymological Architecture**: Explores root formations, prefixes, and historical sound shifts.
-• **Phonetic Traps**: Beware of reduced schwa vowels /ə/ in unstressed syllables and silent consonant clusters.
-• **Stage Advice**: Repeat the word clearly, ask for language of origin to isolate root family, write it on your palm to trigger muscle memory, and pronounce each letter with crisp cadence!`;
+• **Etymological Architecture**: Break the word into prefix + root + suffix to isolate its origin pattern.
+• **Phonetic Traps**: Watch for unstressed schwa vowels /ə/, silent letters, and doubled consonants.
+• **Stage Advice**: Repeat the word clearly, ask for language of origin, and trace the letters mentally before speaking.`;
       }
 
-      return `🎓 **Lexicon Grandmaster AI & Polymath Assistant**:
-I am here to answer **any question** you have across:
-• **Artificial Intelligence & Computer Science**: Neural network architectures, transformer models, machine learning algorithms, LLMs, NLP, and neural speech synthesis.
-• **Etymology & Linguistics**: Indo-European roots, Latin/Greek combining forms, French vowel patterns, and General American phonology.
-• **Spelling Bee Mastery**: Merriam-Webster rules, tricky double consonants, silent letters, and competition strategies.
-• **General Knowledge & Science**: Concepts in mathematics, physics, history, and cognitive science.
+      return `🎓 **Lexicon Grandmaster AI Coach**:
+I can help you master:
+• **Etymology & Roots**: Latin, Greek, French, German, and Italian spelling rules.
+• **Custom Mnemonics**: Vivid memory hooks for any tricky word.
+• **Scripps Competition Strategy**: Podium rules, homophones, and schwa traps.
+• **General Knowledge & Linguistics**: Phonetics, pronunciation, and word origins.
 
-What topic or question would you like to explore today?`;
+Ask me about any word or spelling rule to get started!`;
     };
 
     if (!ai) {
       return res.json({
         success: true,
-        reply: generateIntelligentFallback(message, contextWord),
+        reply: generateIntelligentFallback(rawMessage, contextWord),
         timestamp: new Date().toISOString(),
-        confidence: 0.96,
-        source: 'Lexicon Polymath AI Engine (Public Standalone Edition)',
+        confidence: 0.94,
+        source: 'Lexicon AI Coach (Offline Edition)',
       });
     }
 
-    // Construct chat prompt for Gemini
-    const systemInstruction = `You are the Lexicon Grandmaster AI & Polymath Assistant.
-You have world-class expertise in:
-1. Artificial Intelligence, Machine Learning, Deep Neural Networks, Transformers, LLMs, NLP, Computer Vision, Reinforcement Learning, and Neural Speech Synthesis.
-2. Linguistics, Etymology, Merriam-Webster Unabridged US Pronunciation standards, and Scripps National Spelling Bee rules.
-3. General sciences, mathematics, technology, literature, and educational pedagogy.
+    const systemInstruction = `You are the Lexicon Grandmaster AI Coach for National Spelling Bee competitors.
+You have world-class expertise in linguistics, etymology, Merriam-Webster Unabridged US pronunciation standards, Scripps National Spelling Bee rules, mnemonics, and general academic topics.
+Provide clear, structured, encouraging, and accurate answers with concise formatting and bullet points.`;
 
-CRITICAL INSTRUCTION:
-You MUST answer ANY question the user asks. If the user asks about artificial intelligence, neural networks, machine learning, computer science, or general topics, provide comprehensive, structured, conceptually deep, and authoritative answers with clear formatting, bullet points, and equations/examples where helpful. Never refuse general or AI inquiries. Maintain an encouraging, intellectual, and articulate tone.`;
-
-    const formattedHistory = (history || []).slice(-6).map((h: any) => ({
+    const formattedHistory = history.slice(-6).map((h: { role?: string; content?: string }) => ({
       role: h.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: h.content }],
+      parts: [{ text: String(h.content || '').slice(0, 1500) }],
     }));
 
     const contents = [
@@ -421,14 +171,14 @@ You MUST answer ANY question the user asks. If the user asks about artificial in
         role: 'user',
         parts: [
           {
-            text: `${contextWord ? `[Context Word: "${contextWord}"]\n` : ''}User Question: ${message}`,
+            text: `${contextWord ? `[Context Word: "${contextWord}"]\n` : ''}User Question: ${rawMessage}`,
           },
         ],
       },
     ];
 
     const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
+      model: GEMINI_MODEL,
       contents,
       config: {
         systemInstruction,
@@ -436,42 +186,225 @@ You MUST answer ANY question the user asks. If the user asks about artificial in
       },
     });
 
-    const reply = response.text || generateIntelligentFallback(message, contextWord);
+    const reply = response.text || generateIntelligentFallback(rawMessage, contextWord);
 
     return res.json({
       success: true,
       reply,
       timestamp: new Date().toISOString(),
       confidence: 0.98,
-      source: 'Gemini 3.8 Flash (Neural Polymath & AI Core)',
+      source: `Gemini (${GEMINI_MODEL})`,
     });
-  } catch (error: any) {
-    console.warn('Gemini spelling chat error, using fallback:', error?.message);
-    const { message, contextWord } = req.body;
+  } catch (error: unknown) {
+    console.warn('Gemini spelling chat error, using fallback:', error instanceof Error ? error.message : error);
+    const contextWord = typeof req.body?.contextWord === 'string' ? req.body.contextWord : '';
+    const message = typeof req.body?.message === 'string' ? req.body.message : '';
     return res.json({
       success: true,
-      reply: `🤖 **Lexicon AI Intelligence Response**:
-Analyzing inquiry regarding "${contextWord || message}":
-• **Key Concept**: When analyzing language, algorithms, or complex systems, decompose the problem into foundational primitives.
-• **AI & Linguistics Bridge**: Large language models and neural speech synthesis combine probabilistic sequence prediction with deep phonetic embeddings.
-• **Actionable Insight**: State your specific inquiry (e.g. "Explain self-attention in transformers", "What is the origin of bougainvillea", or "How does backpropagation work?") and I will provide a step-by-step masterclass!`,
+      reply: `🎓 **Lexicon AI Coach (Fallback)**:
+For "${contextWord || message.slice(0, 60)}":
+• **Root Strategy**: Identify the language of origin (Latin, Greek, French, or Germanic) to predict silent letters and vowel clusters.
+• **Syllable Chunking**: Break the word into clear rhythmic beats and double-check unstressed vowels.
+Ask me for a specific word's mnemonic, origin, or suffix rule!`,
       timestamp: new Date().toISOString(),
-      confidence: 0.94,
+      confidence: 0.9,
       source: 'Lexicon AI Fallback Core',
     });
   }
 });
 
 // -------------------------------------------------------------
-// POST /api/ai/word-deep-dive
+// POST /api/ai/coach-tip (Used by PracticeArena for missed words)
 // -------------------------------------------------------------
-app.post('/api/ai/word-deep-dive', async (req: Request, res: Response) => {
+app.post('/api/ai/coach-tip', aiRateLimiter, async (req: Request, res: Response) => {
+  const word = typeof req.body?.word === 'string' ? req.body.word.trim().slice(0, 80) : '';
+  const userSpelling = typeof req.body?.userSpelling === 'string' ? req.body.userSpelling.trim().slice(0, 80) : '';
+  const definition = typeof req.body?.definition === 'string' ? req.body.definition.trim().slice(0, 400) : '';
+  const etymology = typeof req.body?.etymology === 'string' ? req.body.etymology.trim().slice(0, 200) : '';
+
+  if (!word) {
+    return res.status(400).json({ error: 'word is required.' });
+  }
+
+  const fallbackTip = `Compare "${userSpelling || '(blank)'}" with "${word}". Focus on the origin (${etymology || 'classical roots'}) and chunk the word by syllables: break any double consonants or silent vowels into a memorable visual cue.`;
+
   try {
-    const { word } = req.body;
-    if (!word) {
-      return res.status(400).json({ error: 'Word parameter is required' });
+    const ai = getGeminiClient();
+    if (!ai) {
+      return res.json({ success: true, coachingTip: fallbackTip, source: 'fallback' });
     }
 
+    const prompt = `A Spelling Bee student tried to spell "${word}" (origin: ${etymology || 'unknown'}, meaning: ${definition || 'unknown'}) and typed "${userSpelling || '[blank]'}".
+Give ONE concise, high-retention 2-sentence coaching tip pointing out the exact letter trap they missed and a vivid mnemonic to remember "${word}". Plain text only, no markdown.`;
+
+    const response = await ai.models.generateContent({
+      model: GEMINI_MODEL,
+      contents: prompt,
+      config: {
+        systemInstruction: 'You are an encouraging National Spelling Bee coach. Be brief, specific, and memorable.',
+        temperature: 0.3,
+      },
+    });
+
+    return res.json({
+      success: true,
+      coachingTip: (response.text || fallbackTip).trim(),
+      source: GEMINI_MODEL,
+    });
+  } catch (err: unknown) {
+    console.warn('Gemini coach-tip error, using fallback:', err instanceof Error ? err.message : err);
+    return res.json({ success: true, coachingTip: fallbackTip, source: 'fallback' });
+  }
+});
+
+// -------------------------------------------------------------
+// POST /api/ai/generate-words (Used by ParentDashboard AI Word Generator)
+// -------------------------------------------------------------
+app.post('/api/ai/generate-words', aiRateLimiter, async (req: Request, res: Response) => {
+  const promptText = typeof req.body?.prompt === 'string' ? req.body.prompt.trim().slice(0, 400) : '';
+  const rawCount = Number(req.body?.count) || 5;
+  const count = Math.max(1, Math.min(20, Math.floor(rawCount)));
+  const difficulty = ['beginner', 'intermediate', 'advanced', 'expert'].includes(req.body?.difficulty)
+    ? req.body.difficulty
+    : 'intermediate';
+
+  if (!promptText) {
+    return res.status(400).json({ error: 'prompt is required.' });
+  }
+
+  const buildFallbackWords = () => {
+    const curated = [
+      {
+        word: 'accommodate',
+        diacritic: 'ə-ˈkä-mə-ˌdāt',
+        pos: 'verb',
+        definition: 'To provide room or make suitable adjustments for.',
+        etymology: 'Latin accommodare',
+        originLanguage: 'Latin',
+        exampleSentence: 'The auditorium can accommodate over a thousand spellers.',
+        spellingTrap: 'Double C and double M.',
+      },
+      {
+        word: 'convalesce',
+        diacritic: 'ˌkän-və-ˈles',
+        pos: 'verb',
+        definition: 'To recover health and strength gradually after illness.',
+        etymology: 'Latin convalescere',
+        originLanguage: 'Latin',
+        exampleSentence: 'She took two weeks to convalesce after the marathon.',
+        spellingTrap: 'Silent c in -esce suffix.',
+      },
+      {
+        word: 'chiaroscuro',
+        diacritic: 'kē-ˌär-ə-ˈskyu̇r-ō',
+        pos: 'noun',
+        definition: 'Strong contrast between light and dark in visual art.',
+        etymology: 'Italian chiaro (light) + oscuro (dark)',
+        originLanguage: 'Italian',
+        exampleSentence: 'Rembrandt mastered dramatic chiaroscuro in his portraits.',
+        spellingTrap: 'Italian ch sounds like /k/.',
+      },
+      {
+        word: 'bougainvillea',
+        diacritic: 'ˌbü-gən-ˈvil-yə',
+        pos: 'noun',
+        definition: 'A tropical ornamental climbing vine with vivid bracts.',
+        etymology: 'Named after Louis Antoine de Bougainville (French)',
+        originLanguage: 'French',
+        exampleSentence: 'Bright magenta bougainvillea covered the garden wall.',
+        spellingTrap: 'Watch -ea at the end and double l.',
+      },
+      {
+        word: 'perspicacious',
+        diacritic: 'ˌpər-spə-ˈkā-shəs',
+        pos: 'adjective',
+        definition: 'Having keen mental perception and sharp discernment.',
+        etymology: 'Latin perspicax (sharp-sighted)',
+        originLanguage: 'Latin',
+        exampleSentence: 'Her perspicacious analysis solved the riddle immediately.',
+        spellingTrap: 'Ends in -cious, not -tious.',
+      },
+    ];
+    return curated.slice(0, count).map((item, idx) => ({
+      id: `ai-fallback-${Date.now()}-${idx}`,
+      ...item,
+      difficulty,
+      categories: [item.originLanguage, 'AI Generated'],
+      custom: true,
+    }));
+  };
+
+  try {
+    const ai = getGeminiClient();
+    if (!ai) {
+      return res.json({ success: true, words: buildFallbackWords(), source: 'fallback' });
+    }
+
+    const prompt = `Generate ${count} authentic Scripps National Spelling Bee practice words matching this request: "${promptText}" at "${difficulty}" difficulty.
+Respond ONLY with a valid JSON array (no markdown fences) where each object has:
+{
+  "word": "lowercase string",
+  "diacritic": "Merriam-Webster style phonetic pronunciation",
+  "pos": "noun|verb|adjective|adverb",
+  "definition": "clear dictionary definition",
+  "etymology": "concise root history",
+  "originLanguage": "Latin|Greek|French|German|Italian|Japanese|English|etc",
+  "exampleSentence": "clear sentence using the word",
+  "spellingTrap": "key letter trap to watch out for"
+}`;
+
+    const response = await ai.models.generateContent({
+      model: GEMINI_MODEL,
+      contents: prompt,
+      config: {
+        systemInstruction: 'You are a Scripps National Spelling Bee lexicographer. Output raw valid JSON array only.',
+        temperature: 0.4,
+      },
+    });
+
+    const raw = (response.text || '').replace(/```json\s*|```/g, '').trim();
+    const parsed = JSON.parse(raw);
+
+    if (!Array.isArray(parsed) || parsed.length === 0) {
+      return res.json({ success: true, words: buildFallbackWords(), source: 'fallback' });
+    }
+
+    const formatted = parsed.slice(0, count).map((item: Record<string, unknown>, idx: number) => ({
+      id: `ai-gen-${Date.now()}-${idx}`,
+      word: String(item.word || '').trim().toLowerCase(),
+      difficulty,
+      diacritic: String(item.diacritic || ''),
+      pos: String(item.pos || 'noun'),
+      definition: String(item.definition || ''),
+      etymology: String(item.etymology || 'Classical origin'),
+      originLanguage: String(item.originLanguage || 'English'),
+      exampleSentence: String(item.exampleSentence || ''),
+      spellingTrap: String(item.spellingTrap || ''),
+      categories: [String(item.originLanguage || 'Custom'), 'AI Generated'],
+      custom: true,
+    })).filter((w: { word: string }) => w.word.length > 0);
+
+    return res.json({
+      success: true,
+      words: formatted.length > 0 ? formatted : buildFallbackWords(),
+      source: GEMINI_MODEL,
+    });
+  } catch (err: unknown) {
+    console.warn('Gemini generate-words error, using fallback:', err instanceof Error ? err.message : err);
+    return res.json({ success: true, words: buildFallbackWords(), source: 'fallback' });
+  }
+});
+
+// -------------------------------------------------------------
+// POST /api/ai/word-deep-dive
+// -------------------------------------------------------------
+app.post('/api/ai/word-deep-dive', aiRateLimiter, async (req: Request, res: Response) => {
+  const word = typeof req.body?.word === 'string' ? req.body.word.trim().slice(0, 80) : '';
+  if (!word) {
+    return res.status(400).json({ error: 'Word parameter is required' });
+  }
+
+  try {
     const ai = getGeminiClient();
     if (!ai) {
       return res.json({
@@ -480,15 +413,15 @@ app.post('/api/ai/word-deep-dive', async (req: Request, res: Response) => {
         languageOfOrigin: 'Latin / Greek / Germanic',
         partOfSpeech: 'noun / verb / adjective',
         phoneticPronunciation: `/${word.toLowerCase()}/`,
-        rootBreakdown: `Base roots from classical origins with characteristic affixation.`,
+        rootBreakdown: 'Base roots from classical origins with characteristic affixation.',
         spellingTraps: [
           'Unstressed schwa vowel sound',
           'Potential silent or doubled consonant',
-          'Suffix variation (-ible vs -able, -ance vs -ence)'
+          'Suffix variation (-ible vs -able, -ance vs -ence)',
         ],
-        mnemonic: `Break the word into three distinct rhythmic beats: prefix + root + suffix.`,
+        mnemonic: 'Break the word into three distinct rhythmic beats: prefix + root + suffix.',
         competitionSentence: `The speller asked for the language of origin before reciting "${word}".`,
-        source: 'Lexicon Offline Lexical Database'
+        source: 'Lexicon Offline Lexical Database',
       });
     }
 
@@ -505,7 +438,7 @@ Respond in strictly valid JSON format with NO markdown codeblock fences, matchin
 }`;
 
     const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
+      model: GEMINI_MODEL,
       contents: prompt,
       config: {
         systemInstruction: 'You are a dictionary lexicographer and Scripps Spelling Bee Chief Pronouncer. Output raw JSON only.',
@@ -521,10 +454,10 @@ Respond in strictly valid JSON format with NO markdown codeblock fences, matchin
       success: true,
       word,
       ...parsed,
-      source: 'Gemini 3.8 Flash Lexical Core'
+      source: `Gemini (${GEMINI_MODEL})`,
     });
-  } catch (err: any) {
-    const { word } = req.body;
+  } catch (err: unknown) {
+    console.warn('Gemini word-deep-dive error, using fallback:', err instanceof Error ? err.message : err);
     return res.json({
       success: true,
       word,
@@ -533,70 +466,10 @@ Respond in strictly valid JSON format with NO markdown codeblock fences, matchin
       phoneticPronunciation: `/${word}/`,
       rootBreakdown: 'Classical morpheme combination',
       spellingTraps: ['Schwa reduction in median vowel', 'Consonant doubling'],
-      mnemonic: `Focus on the exact consonants in the stem.`,
+      mnemonic: 'Focus on the exact consonants in the stem.',
       competitionSentence: `The pronouncer repeated the word clearly: "${word}".`,
-      source: 'Lexicon Fallback Protocol'
+      source: 'Lexicon Fallback Protocol',
     });
-  }
-});
-
-// -------------------------------------------------------------
-// POST /api/ai/scenario-stress-test
-// -------------------------------------------------------------
-app.post('/api/ai/scenario-stress-test', async (req: Request, res: Response) => {
-  try {
-    const { scenarioName, shockParams } = req.body;
-    
-    // Deterministic + AI stress testing
-    const baseImpact = {
-      'Fed Rate Surprise (+50bps)': {
-        spxImpact: '-2.8%',
-        nasdaqImpact: '-3.9%',
-        yield10YDelta: '+38 bps',
-        goldImpact: '-1.8%',
-        dxyImpact: '+1.4%',
-        highYieldSpreadDelta: '+45 bps',
-        recommendedHedge: 'Payer Swaptions or Short Russell 2000 Futures'
-      },
-      'Geopolitical Oil Shock ($110/bbl)': {
-        spxImpact: '-1.9%',
-        nasdaqImpact: '-1.4%',
-        yield10YDelta: '+22 bps',
-        goldImpact: '+4.2%',
-        dxyImpact: '+0.8%',
-        highYieldSpreadDelta: '+32 bps',
-        recommendedHedge: 'Long Brent Call Spread + Long Energy Equity Equities'
-      },
-      'Tech Multiple De-rating (-15%)': {
-        spxImpact: '-4.6%',
-        nasdaqImpact: '-8.2%',
-        yield10YDelta: '-18 bps',
-        goldImpact: '+1.1%',
-        dxyImpact: '-0.3%',
-        highYieldSpreadDelta: '+62 bps',
-        recommendedHedge: 'Long VIX Call Butterflies & Rotate into High-Dividend Utilities'
-      }
-    };
-
-    const result = (baseImpact as any)[scenarioName] || {
-      spxImpact: '-2.1%',
-      nasdaqImpact: '-2.8%',
-      yield10YDelta: '+15 bps',
-      goldImpact: '+0.8%',
-      dxyImpact: '+0.5%',
-      highYieldSpreadDelta: '+25 bps',
-      recommendedHedge: 'Cross-Asset Delta Neutral Straddle Overlay'
-    };
-
-    return res.json({
-      success: true,
-      scenario: scenarioName,
-      impact: result,
-      varAtRisk99: '3.42%',
-      liquidityStressScore: 'Tier 1 Capital Secure'
-    });
-  } catch (error: any) {
-    return res.status(500).json({ error: error.message });
   }
 });
 
@@ -605,7 +478,7 @@ app.get('/healthz', (_req: Request, res: Response) => {
   res.status(200).json({ status: 'ok' });
 });
 
-// Initialize Vite middleware for development
+// Initialize Vite middleware for development or static serving in production
 async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
@@ -615,10 +488,24 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    // Serve static files in production
-    app.use(express.static(path.resolve(__dirname, 'dist')));
+    const distDir = path.resolve(__dirname, 'dist');
+    // Long-term immutable cache for hashed Vite build assets
+    app.use(
+      '/assets',
+      express.static(path.join(distDir, 'assets'), {
+        maxAge: '1y',
+        immutable: true,
+      })
+    );
+    app.use(
+      express.static(distDir, {
+        maxAge: '1h',
+        index: false,
+      })
+    );
     app.get('*', (_req, res) => {
-      res.sendFile(path.resolve(__dirname, 'dist', 'index.html'));
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(path.join(distDir, 'index.html'));
     });
   }
 
