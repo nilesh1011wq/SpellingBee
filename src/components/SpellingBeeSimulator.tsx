@@ -22,7 +22,15 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { SpellingWord, UserProfile, BeeMode, Difficulty } from '../types/spelling';
-import { speakWord, soundEffects, VoiceSpeller, isSpeechRecognitionSupported, maskWordInText } from '../utils/audio';
+import {
+  speakWord,
+  soundEffects,
+  VoiceSpeller,
+  isSpeechRecognitionSupported,
+  maskWordInText,
+  getSpokenSpellerName,
+  formatPersonalizedWordPrompt,
+} from '../utils/audio';
 
 interface SpellingBeeSimulatorProps {
   allWords: SpellingWord[];
@@ -209,7 +217,7 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
     wordStartTime.current = Date.now();
 
     const spellerName = profile.name || 'Speller';
-    const announcement = `${spellerName}, your word is: ${currentWord.word}.`;
+    const announcement = formatPersonalizedWordPrompt(profile, currentWord.word);
     setHostDialogue(`"${spellerName}, please listen carefully and spell your word."`);
 
     const timer = setTimeout(() => {
@@ -219,7 +227,7 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
     }, 400);
 
     return () => clearTimeout(timer);
-  }, [wordIndex, isConfiguring, currentWord]);
+  }, [wordIndex, isConfiguring, currentWord, profile.name, profile.spokenName, profile.soundEnabled, profile.speechRate]);
 
   // Host inquiry buttons (US Standard Merriam-Webster)
   const askRepeat = () => {
@@ -386,7 +394,13 @@ export const SpellingBeeSimulator: React.FC<SpellingBeeSimulatorProps> = ({
     });
 
     if (correct) {
-      if (profile.soundEnabled) soundEffects.playCorrectSound();
+      if (profile.soundEnabled) {
+        soundEffects.playCorrectSound();
+        const spokenName = getSpokenSpellerName(profile);
+        setTimeout(() => {
+          speakWord(`That is correct, ${spokenName}!`, { rate: profile.speechRate });
+        }, 350);
+      }
       const spellerName = profile.name || 'Speller';
       setHostDialogue(`"That is correct, ${spellerName}! ${currentWord.word.toUpperCase()}!"`);
     } else {

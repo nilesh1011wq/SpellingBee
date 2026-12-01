@@ -38,6 +38,8 @@ export const DEFAULT_FAST_TRACK: FastTrackSettings = {
 // Initial Profile for Public Contestant / Speller
 const DEFAULT_PROFILE: UserProfile = {
   name: 'Champion Speller',
+  spokenName: '',
+  announceNameInPractice: true,
   xp: 180,
   level: 2,
   streak: 3,
@@ -49,6 +51,44 @@ const DEFAULT_PROFILE: UserProfile = {
   fastTrackSettings: DEFAULT_FAST_TRACK,
   todayCompletedCount: 4,
 };
+
+export interface UserVoicePersonalization {
+  spokenName?: string;
+  announceNameInPractice?: boolean;
+}
+
+export function loadUserVoicePrefs(uid: string): UserVoicePersonalization {
+  try {
+    const raw = localStorage.getItem(`lexicon_voice_prefs_${uid}`);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as UserVoicePersonalization;
+    return {
+      spokenName: typeof parsed.spokenName === 'string' ? parsed.spokenName : undefined,
+      announceNameInPractice:
+        typeof parsed.announceNameInPractice === 'boolean'
+          ? parsed.announceNameInPractice
+          : undefined,
+    };
+  } catch {
+    return {};
+  }
+}
+
+export function saveUserVoicePrefs(uid: string, prefs: UserVoicePersonalization): void {
+  try {
+    const existing = loadUserVoicePrefs(uid);
+    const merged: UserVoicePersonalization = {
+      ...existing,
+      ...(prefs.spokenName !== undefined ? { spokenName: prefs.spokenName } : {}),
+      ...(prefs.announceNameInPractice !== undefined
+        ? { announceNameInPractice: prefs.announceNameInPractice }
+        : {}),
+    };
+    localStorage.setItem(`lexicon_voice_prefs_${uid}`, JSON.stringify(merged));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 // Default seed progress for demoing the app with realistic state
 function getSeedProgress(): Record<string, UserWordProgress> {

@@ -435,6 +435,24 @@ export const speakSpelling = (letters: string, onEnd?: () => void) => {
   speakWord(letters, { mode: 'spelled', rate: 0.70, pitch: 1.02, onEnd });
 };
 
+// Resolve the spoken name for TTS (uses optional phonetic "Sounds like" cue when provided)
+export const getSpokenSpellerName = (profile: {
+  name?: string;
+  spokenName?: string;
+}): string => {
+  const raw = (profile.spokenName || profile.name || 'Speller').trim();
+  return raw || 'Speller';
+};
+
+// Build a natural, personalized stage prompt for a word
+export const formatPersonalizedWordPrompt = (
+  profile: { name?: string; spokenName?: string },
+  word: string
+): string => {
+  const spokenName = getSpokenSpellerName(profile);
+  return `${spokenName}, your word is: ${word}.`;
+};
+
 // Check if Speech Recognition is supported
 export const isSpeechRecognitionSupported = (): boolean => {
   if (typeof window === 'undefined') return false;

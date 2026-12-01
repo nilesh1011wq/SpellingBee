@@ -15,6 +15,7 @@ import { FloatingAiChatTrigger } from './components/FloatingAiChatTrigger';
 import { PronunciationUatLab } from './components/PronunciationUatLab';
 import { SemiFinalHub } from './components/SemiFinalHub';
 import { AdminBackendPage } from './components/AdminBackendPage';
+import { SpellerProfileModal } from './components/SpellerProfileModal';
 import { SEMI_FINAL_EXTRA_WORDS } from './data/semiFinalWords';
 
 import {
@@ -30,6 +31,8 @@ import {
 import {
   loadUserProfile,
   saveUserProfile,
+  loadUserVoicePrefs,
+  saveUserVoicePrefs,
   loadWords,
   saveWords,
   loadProgress,
@@ -153,6 +156,7 @@ export default function App() {
 
   // Badge notification
   const [newlyUnlockedBadge, setNewlyUnlockedBadge] = useState<Badge | null>(null);
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState<boolean>(false);
 
   const hydrateApprovedUserCloudData = React.useCallback(
     async (firebaseUser: User, spellerName: string, accountSnapshot: {
@@ -175,9 +179,13 @@ export default function App() {
 
       if (cloudCfg) setGlobalConfig(cloudCfg);
 
+      const voicePrefs = loadUserVoicePrefs(firebaseUser.uid);
+
       setProfile((prev) => ({
         ...prev,
         name: spellerName || firebaseUser.displayName || prev.name,
+        spokenName: voicePrefs.spokenName ?? '',
+        announceNameInPractice: voicePrefs.announceNameInPractice ?? true,
         xp: accountSnapshot.xp,
         level: accountSnapshot.level,
         streak: accountSnapshot.streak,
@@ -366,6 +374,12 @@ export default function App() {
   const updateProfileFields = (fields: Partial<UserProfile>) => {
     setProfile((prev) => {
       const next = { ...prev, ...fields };
+      if (authUser && (fields.spokenName !== undefined || fields.announceNameInPractice !== undefined)) {
+        saveUserVoicePrefs(authUser.uid, {
+          spokenName: next.spokenName,
+          announceNameInPractice: next.announceNameInPractice,
+        });
+      }
       if (authUser && hasWorkspaceAccess) {
         setSyncStatus('syncing');
         syncProfilePrefsToCloud(authUser.uid, next)
@@ -951,6 +965,7 @@ export default function App() {
         syncStatus={syncStatus}
         onSignInWithGoogle={handleSignInWithGoogle}
         onSignOut={handleSignOut}
+        onOpenProfileSettings={() => setIsProfileModalOpen(true)}
       />
 
       {authErrorMsg && (
@@ -982,6 +997,7 @@ export default function App() {
               setAiChatContextWord(undefined);
               setIsAiChatOpen(true);
             }}
+            onOpenProfileSettings={() => setIsProfileModalOpen(true)}
           />
         )}
 
@@ -1141,6 +1157,15 @@ export default function App() {
           setAiChatContextWord(undefined);
         }}
         initialWord={aiChatContextWord}
+      />
+
+      {/* Personalized Speller Voice & Name Modal */}
+      <SpellerProfileModal
+        isOpen={isProfileModalOpen}
+        onClose={() => setIsProfileModalOpen(false)}
+        profile={profile}
+        authUserEmail={authUser?.email}
+        onSave={updateProfileFields}
       />
 
       {/* Footer */}

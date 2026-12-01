@@ -37,6 +37,7 @@ interface NavbarProps {
   syncStatus?: 'idle' | 'syncing' | 'synced' | 'error';
   onSignInWithGoogle?: () => void;
   onSignOut?: () => void;
+  onOpenProfileSettings?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -57,6 +58,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   syncStatus = 'idle',
   onSignInWithGoogle,
   onSignOut,
+  onOpenProfileSettings,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -196,24 +198,33 @@ export const Navbar: React.FC<NavbarProps> = ({
                 )}
               </button>
 
-              {/* Google Account Pill (sm+) */}
+              {/* Google Account Pill (md+) — click name to personalize voice */}
               {authUserEmail ? (
                 <div className="hidden md:flex items-center gap-1.5 pl-1.5 pr-2 py-1 rounded-xl bg-[#16161A] border border-white/[0.09]">
-                  {authUserPhoto ? (
-                    <img
-                      src={authUserPhoto}
-                      alt={authUserName || authUserEmail}
-                      className="w-6 h-6 rounded-lg object-cover border border-white/15"
-                    />
-                  ) : (
-                    <div className="w-6 h-6 rounded-lg bg-[#FF6A00] text-white text-[10px] font-bold flex items-center justify-center">
-                      {(authUserName || authUserEmail).charAt(0).toUpperCase()}
+                  <button
+                    type="button"
+                    onClick={() => onOpenProfileSettings?.()}
+                    title="Personalize your Speller Name & Voice Pronunciation"
+                    className="flex items-center gap-1.5 hover:text-[#FFA05C] transition-colors cursor-pointer min-w-0"
+                  >
+                    {authUserPhoto ? (
+                      <img
+                        src={authUserPhoto}
+                        alt={profile.name || authUserName || authUserEmail}
+                        className="w-6 h-6 rounded-lg object-cover border border-white/15 shrink-0"
+                      />
+                    ) : (
+                      <div className="w-6 h-6 rounded-lg bg-[#FF6A00] text-white text-[10px] font-bold flex items-center justify-center shrink-0">
+                        {(profile.name || authUserName || authUserEmail).charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="flex items-center gap-1 text-[11px] font-semibold text-white hover:text-[#FFA05C] max-w-[120px] truncate">
+                      {isAdmin && <Crown className="w-3 h-3 text-[#FFA05C] shrink-0" />}
+                      <span className="truncate">
+                        {profile.name || authUserName || authUserEmail.split('@')[0]}
+                      </span>
                     </div>
-                  )}
-                  <div className="flex items-center gap-1 text-[11px] font-semibold text-white max-w-[110px] truncate">
-                    {isAdmin && <Crown className="w-3 h-3 text-[#FFA05C] shrink-0" />}
-                    <span className="truncate">{authUserName || authUserEmail.split('@')[0]}</span>
-                  </div>
+                  </button>
                   <span
                     title={
                       syncStatus === 'syncing'
@@ -369,6 +380,23 @@ export const Navbar: React.FC<NavbarProps> = ({
                 >
                   <Zap className="w-4 h-4 shrink-0" />
                   <span>Fast Track Plan</span>
+                </button>
+              )}
+
+              {onOpenProfileSettings && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenProfileSettings();
+                    setMobileMenuOpen(false);
+                  }}
+                  className="col-span-2 flex items-center justify-between p-3 rounded-xl text-xs font-bold bg-white/[0.06] text-white border border-white/[0.12]"
+                >
+                  <span className="flex items-center gap-2 truncate">
+                    <Volume2 className="w-4 h-4 text-[#FFA05C] shrink-0" />
+                    <span className="truncate">My Voice Name: {profile.name || 'Speller'}</span>
+                  </span>
+                  <span className="text-[#FFA05C] ml-2 shrink-0">Edit</span>
                 </button>
               )}
 
