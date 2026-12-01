@@ -60,397 +60,401 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  return (
-    <header className="sticky top-0 z-40 bg-[#0B0B0B]/90 backdrop-blur-xl border-b border-white/[0.08] shadow-lg shadow-black/50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16 sm:h-20">
-          
-          {/* Logo & Student Identity */}
-          <div className="flex items-center gap-3">
-            {onExitToLanding && (
-              <button
-                onClick={onExitToLanding}
-                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-xs font-mono text-[#A5A5A5] hover:text-white transition-all cursor-pointer mr-1"
-                title="Return to Marketing Showcase"
-              >
-                <span>← Overview</span>
-              </button>
-            )}
+  const navTabs = [
+    { id: 'dashboard', label: 'Practice Hub', shortLabel: 'Hub', icon: Target },
+    { id: 'semifinal', label: 'Semi-Final', shortLabel: 'Semi-Final', icon: Award, highlight: true },
+    { id: 'bee', label: 'Stage Simulator', shortLabel: 'Stage', icon: Trophy },
+    { id: 'review', label: 'Mistakes (SRS)', shortLabel: 'Mistakes', icon: RotateCcw },
+    { id: 'library', label: 'Syllabus Library', shortLabel: 'Library', icon: BookOpen },
+    { id: 'progress', label: 'Analytics', shortLabel: 'Analytics', icon: BarChart3 },
+    { id: 'uat-lab', label: 'Pronunciation', shortLabel: 'Audio', icon: Volume2 },
+  ];
 
-            <div
-              className="flex items-center gap-2.5 cursor-pointer group"
-              onClick={() => setCurrentTab('dashboard')}
-            >
-              <div className="relative w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-tr from-[#FF8A3D] via-[#FF6A00] to-[#C83E00] flex items-center justify-center text-white shadow-md shadow-[#FF6A00]/25 group-hover:scale-105 transition-transform">
-                <Zap className="w-5 h-5 fill-white" />
-                <div className="absolute -bottom-1 -right-1 bg-[#151515] text-[#FFA05C] text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full border border-white/20">
-                  Lv.{profile.level}
+  const mobileBottomTabs = navTabs.slice(0, 5);
+
+  const renderTabButton = (tab: (typeof navTabs)[number], compact = false) => {
+    const Icon = tab.icon;
+    const isActive = currentTab === tab.id;
+    return (
+      <button
+        key={tab.id}
+        type="button"
+        onClick={() => setCurrentTab(tab.id)}
+        className={`${
+          compact ? 'px-3 py-1.5 text-xs' : 'px-3 py-2 text-xs'
+        } rounded-xl font-bold transition-all flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap ${
+          isActive
+            ? 'bg-gradient-to-r from-[#FF8A3D] to-[#C83E00] text-white shadow-md shadow-[#FF6A00]/30'
+            : tab.highlight
+            ? 'text-[#FFA05C] bg-[#FF6A00]/12 border border-[#FF6A00]/25 hover:bg-[#FF6A00]/22 hover:text-white'
+            : 'text-[#A8A8B3] hover:text-white hover:bg-white/[0.06]'
+        }`}
+      >
+        <Icon className="w-3.5 h-3.5 shrink-0" />
+        <span>{compact ? tab.shortLabel : tab.label}</span>
+      </button>
+    );
+  };
+
+  return (
+    <>
+      <header className="sticky top-0 z-40 bg-[#09090B]/92 backdrop-blur-xl border-b border-white/[0.08] shadow-lg shadow-black/50">
+        <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-14 sm:h-16 gap-2 sm:gap-3">
+            {/* Left: Overview back + Brand */}
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+              {onExitToLanding && (
+                <button
+                  type="button"
+                  onClick={onExitToLanding}
+                  className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-xs font-mono text-[#A8A8B3] hover:text-white transition-all cursor-pointer shrink-0"
+                  title="Return to Overview"
+                >
+                  <span>← Overview</span>
+                </button>
+              )}
+
+              <div
+                className="flex items-center gap-2.5 cursor-pointer group min-w-0"
+                onClick={() => setCurrentTab('dashboard')}
+              >
+                <div className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-[#FF8A3D] via-[#FF6A00] to-[#C83E00] flex items-center justify-center text-white shadow-md shadow-[#FF6A00]/25 group-hover:scale-105 transition-transform shrink-0">
+                  <Zap className="w-4 h-4 sm:w-5 sm:h-5 fill-white" />
+                  <div className="absolute -bottom-1 -right-1 bg-[#141417] text-[#FFA05C] text-[9px] font-mono font-bold px-1.5 py-0.2 rounded-full border border-white/20">
+                    L{profile.level}
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-extrabold text-sm sm:text-base lg:text-lg text-white tracking-tight group-hover:text-[#FFA05C] transition-colors truncate">
+                      LEXICON ARENA
+                    </span>
+                    {isParentMode && (
+                      <span className="hidden sm:inline-block text-[10px] font-mono font-bold text-[#FFA05C] bg-[#FF6A00]/15 px-2 py-0.5 rounded-full border border-[#FF6A00]/30 shrink-0">
+                        Parent
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[10px] text-[#9E9EA8] hidden 2xl:block font-medium truncate">
+                    Championship Studio · 2,499 Prelim + 1,000 Semi-Final
+                  </p>
                 </div>
               </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-extrabold text-base sm:text-xl text-white tracking-tight group-hover:text-[#FFA05C] transition-colors">
-                    LEXICON ARENA
-                  </span>
-                  {isParentMode && (
-                    <span className="text-[10px] font-mono font-bold text-[#FFA05C] bg-[#FF6A00]/15 px-2 py-0.5 rounded-full border border-[#FF6A00]/30">
-                      Parent Mode
-                    </span>
+            </div>
+
+            {/* Center: Full Desktop Nav (xl+) */}
+            <nav className="hidden xl:flex items-center gap-1 overflow-x-auto no-scrollbar">
+              {navTabs.map((tab) => renderTabButton(tab, false))}
+
+              {onOpenAiChat && (
+                <button
+                  type="button"
+                  onClick={onOpenAiChat}
+                  className="px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 bg-[#FF6A00]/14 hover:bg-[#FF6A00]/24 text-[#FFA05C] border border-[#FF6A00]/30 cursor-pointer shrink-0 whitespace-nowrap"
+                  title="Open Gemini AI Spelling Coach & Support"
+                >
+                  <Sparkles className="w-3.5 h-3.5 fill-[#FF6A00] text-[#FF6A00]" />
+                  <span>AI Coach</span>
+                </button>
+              )}
+
+              {onOpenFastTrack && (
+                <button
+                  type="button"
+                  onClick={onOpenFastTrack}
+                  className="px-3 py-2 rounded-xl text-xs font-bold text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-400/25 transition-all flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
+                  title="Customize Fast Track Exam Plan"
+                >
+                  <Zap className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                  <span>Fast Track</span>
+                </button>
+              )}
+            </nav>
+
+            {/* Right Actions */}
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              {/* Streak */}
+              <div
+                title={`${profile.streak} word streak! Best: ${profile.bestStreak}`}
+                className="flex items-center gap-1 px-2.5 py-1.5 bg-[#16161A] border border-white/[0.08] rounded-xl text-[#FF8A3D]"
+              >
+                <Flame className="w-3.5 h-3.5 text-[#FF6A00] fill-[#FF6A00]" />
+                <span className="font-bold text-xs font-mono">{profile.streak}</span>
+              </div>
+
+              {/* Sound Toggle */}
+              <button
+                type="button"
+                onClick={() => onUpdateProfile({ soundEnabled: !profile.soundEnabled })}
+                title={profile.soundEnabled ? 'Mute Sound' : 'Enable Sound'}
+                className="p-2 text-[#A8A8B3] hover:text-white hover:bg-white/[0.06] rounded-xl transition-colors cursor-pointer"
+              >
+                {profile.soundEnabled ? (
+                  <Volume2 className="w-4 h-4 text-[#FF8A3D]" />
+                ) : (
+                  <VolumeX className="w-4 h-4 text-[#666]" />
+                )}
+              </button>
+
+              {/* Google Account Pill (sm+) */}
+              {authUserEmail ? (
+                <div className="hidden md:flex items-center gap-1.5 pl-1.5 pr-2 py-1 rounded-xl bg-[#16161A] border border-white/[0.09]">
+                  {authUserPhoto ? (
+                    <img
+                      src={authUserPhoto}
+                      alt={authUserName || authUserEmail}
+                      className="w-6 h-6 rounded-lg object-cover border border-white/15"
+                    />
+                  ) : (
+                    <div className="w-6 h-6 rounded-lg bg-[#FF6A00] text-white text-[10px] font-bold flex items-center justify-center">
+                      {(authUserName || authUserEmail).charAt(0).toUpperCase()}
+                    </div>
+                  )}
+                  <div className="flex items-center gap-1 text-[11px] font-semibold text-white max-w-[110px] truncate">
+                    {isAdmin && <Crown className="w-3 h-3 text-[#FFA05C] shrink-0" />}
+                    <span className="truncate">{authUserName || authUserEmail.split('@')[0]}</span>
+                  </div>
+                  <span
+                    title={
+                      syncStatus === 'syncing'
+                        ? 'Saving progress to cloud...'
+                        : 'Cloud Auto-Save Active'
+                    }
+                    className={`w-2 h-2 rounded-full shrink-0 ${
+                      syncStatus === 'syncing'
+                        ? 'bg-amber-400 animate-ping'
+                        : syncStatus === 'error'
+                        ? 'bg-rose-500'
+                        : 'bg-emerald-400'
+                    }`}
+                  />
+                  {onSignOut && (
+                    <button
+                      type="button"
+                      onClick={onSignOut}
+                      title={`Sign out (${authUserEmail})`}
+                      className="p-1 text-[#A5A5AF] hover:text-white rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                    </button>
                   )}
                 </div>
-                <p className="text-[11px] text-[#A5A5A5] hidden sm:block font-medium">
-                  Lexicon Championship Studio · 2,499 Prelim + 1,000 Semi-Final
-                </p>
-              </div>
+              ) : (
+                onSignInWithGoogle && (
+                  <button
+                    type="button"
+                    onClick={onSignInWithGoogle}
+                    className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-950 hover:bg-amber-50 transition-all shadow-xs cursor-pointer"
+                  >
+                    <LogIn className="w-3.5 h-3.5 text-[#FF6A00]" />
+                    <span>Sign In</span>
+                  </button>
+                )
+              )}
+
+              {/* Admin / Parent Hub */}
+              <button
+                type="button"
+                onClick={onOpenParent}
+                className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold transition-all border cursor-pointer ${
+                  isParentMode
+                    ? 'bg-[#FF6A00] text-white border-[#FF6A00] shadow-sm'
+                    : isAdmin
+                    ? 'bg-[#FF6A00]/15 hover:bg-[#FF6A00]/25 text-[#FFA05C] border-[#FF6A00]/35'
+                    : 'bg-[#16161A] hover:bg-white/[0.06] text-[#A8A8B3] hover:text-white border-white/[0.08]'
+                }`}
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-[#FF8A3D] shrink-0" />
+                <span className="hidden sm:inline">{isAdmin ? 'Admin' : 'Parent'}</span>
+                {isAdmin && pendingRequestsCount > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold leading-tight">
+                    {pendingRequestsCount}
+                  </span>
+                )}
+              </button>
+
+              {/* Mobile Menu Button (< md) */}
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                aria-label="Toggle navigation menu"
+                className="md:hidden p-2 rounded-xl text-[#D4D4DC] hover:text-white bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] cursor-pointer"
+              >
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  {mobileMenuOpen ? (
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  ) : (
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+                  )}
+                </svg>
+              </button>
             </div>
           </div>
 
-          {/* Desktop Nav Items */}
-          <nav className="hidden md:flex items-center gap-1.5 lg:gap-2">
-            <button
-              onClick={() => setCurrentTab('dashboard')}
-              className={`px-3.5 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                currentTab === 'dashboard'
-                  ? 'bg-gradient-to-r from-[#FF8A3D] to-[#C83E00] text-white shadow-md shadow-[#FF6A00]/30'
-                  : 'text-[#A5A5A5] hover:text-white hover:bg-white/[0.05]'
-              }`}
-            >
-              <Target className="w-3.5 h-3.5" />
-              Practice Hub
-            </button>
-
-            <button
-              onClick={() => setCurrentTab('semifinal')}
-              className={`px-3.5 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                currentTab === 'semifinal'
-                  ? 'bg-gradient-to-r from-[#FF8A3D] to-[#C83E00] text-white shadow-md shadow-[#FF6A00]/30'
-                  : 'text-[#FFA05C] bg-[#FF6A00]/10 border border-[#FF6A00]/30 hover:bg-[#FF6A00]/20 hover:text-white'
-              }`}
-              title="Semi-Final Round: 2,499 Preliminary + 1,000 Additional = 3,499 Words"
-            >
-              <Award className="w-3.5 h-3.5" />
-              Semi-Final
-            </button>
-
-            <button
-              onClick={() => setCurrentTab('bee')}
-              className={`px-3.5 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                currentTab === 'bee'
-                  ? 'bg-gradient-to-r from-[#FF8A3D] to-[#C83E00] text-white shadow-md shadow-[#FF6A00]/30'
-                  : 'text-[#A5A5A5] hover:text-white hover:bg-white/[0.05]'
-              }`}
-            >
-              <Trophy className="w-3.5 h-3.5" />
-              Stage Simulator
-            </button>
-
-            <button
-              onClick={() => setCurrentTab('review')}
-              className={`px-3.5 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                currentTab === 'review'
-                  ? 'bg-gradient-to-r from-[#FF8A3D] to-[#C83E00] text-white shadow-md shadow-[#FF6A00]/30'
-                  : 'text-[#A5A5A5] hover:text-white hover:bg-white/[0.05]'
-              }`}
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Mistakes (SRS)
-            </button>
-
-            <button
-              onClick={() => setCurrentTab('library')}
-              className={`px-3.5 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                currentTab === 'library'
-                  ? 'bg-gradient-to-r from-[#FF8A3D] to-[#C83E00] text-white shadow-md shadow-[#FF6A00]/30'
-                  : 'text-[#A5A5A5] hover:text-white hover:bg-white/[0.05]'
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              Syllabus Library
-            </button>
-
-            <button
-              onClick={() => setCurrentTab('progress')}
-              className={`px-3.5 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                currentTab === 'progress'
-                  ? 'bg-gradient-to-r from-[#FF8A3D] to-[#C83E00] text-white shadow-md shadow-[#FF6A00]/30'
-                  : 'text-[#A5A5A5] hover:text-white hover:bg-white/[0.05]'
-              }`}
-            >
-              <BarChart3 className="w-3.5 h-3.5" />
-              Analytics
-            </button>
-
-            {/* Word Pronunciation Studio Button */}
-            <button
-              onClick={() => setCurrentTab('uat-lab')}
-              className={`px-3.5 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                currentTab === 'uat-lab'
-                  ? 'bg-gradient-to-r from-[#FF8A3D] to-[#C83E00] text-white shadow-md shadow-[#FF6A00]/30'
-                  : 'text-[#A5A5A5] hover:text-white hover:bg-white/[0.05]'
-              }`}
-            >
-              <Volume2 className="w-3.5 h-3.5 text-[#FF7A18]" />
-              Word Pronunciation
-            </button>
-
-            {/* Gemini AI Coach Chat Button */}
+          {/* Tablet Horizontal Scroll Navigation Strip (md to xl) */}
+          <nav
+            aria-label="Tablet navigation"
+            className="hidden md:flex xl:hidden items-center gap-1.5 pb-2.5 pt-1 overflow-x-auto no-scrollbar border-t border-white/[0.06]"
+          >
+            {navTabs.map((tab) => renderTabButton(tab, false))}
             {onOpenAiChat && (
               <button
+                type="button"
                 onClick={onOpenAiChat}
-                className="px-3.5 py-2 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 bg-[#FF6A00]/15 hover:bg-[#FF6A00]/25 text-[#FFA05C] border border-[#FF6A00]/35 shadow-[0_0_15px_-3px_rgba(255,106,0,0.3)] hover:scale-105 active:scale-95 cursor-pointer"
-                title="Open Gemini AI Spelling Coach & Support"
+                className="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 bg-[#FF6A00]/14 hover:bg-[#FF6A00]/24 text-[#FFA05C] border border-[#FF6A00]/30 cursor-pointer shrink-0 whitespace-nowrap"
               >
                 <Sparkles className="w-3.5 h-3.5 fill-[#FF6A00] text-[#FF6A00]" />
                 <span>AI Coach</span>
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse ml-0.5" />
               </button>
             )}
-
             {onOpenFastTrack && (
               <button
+                type="button"
                 onClick={onOpenFastTrack}
-                className="px-3 py-1.5 rounded-full text-xs font-bold text-[#FFA05C] bg-[#FF6A00]/10 hover:bg-[#FF6A00]/20 border border-[#FF6A00]/30 transition-all flex items-center gap-1.5 cursor-pointer"
-                title="Customize Fast Track Exam Plan"
+                className="px-3 py-1.5 rounded-xl text-xs font-bold text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-400/25 flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
               >
-                <Zap className="w-3.5 h-3.5 fill-[#FF6A00] text-[#FF6A00]" />
+                <Zap className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
                 <span>Fast Track</span>
               </button>
             )}
           </nav>
 
-          {/* Right Action Icons: Streak, Sound, Google Auth, Parent/Admin */}
-          <div className="flex items-center gap-2 sm:gap-2.5">
-            {/* Streak Counter */}
-            <div
-              title={`${profile.streak} word streak! Best: ${profile.bestStreak}`}
-              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 bg-[#171717] border border-white/[0.08] rounded-full text-[#FF7A18]"
-            >
-              <Flame className="w-3.5 h-3.5 text-[#FF6A00] fill-[#FF6A00] animate-pulse" />
-              <span className="font-bold text-xs font-mono">{profile.streak}</span>
-            </div>
-
-            {/* Sound Toggle */}
-            <button
-              onClick={() => onUpdateProfile({ soundEnabled: !profile.soundEnabled })}
-              title={profile.soundEnabled ? 'Mute Sound' : 'Enable Sound'}
-              className="p-2 text-[#A5A5A5] hover:text-white hover:bg-white/[0.06] rounded-xl transition-colors cursor-pointer"
-            >
-              {profile.soundEnabled ? (
-                <Volume2 className="w-4 h-4 text-[#FF7A18]" />
-              ) : (
-                <VolumeX className="w-4 h-4 text-[#666]" />
-              )}
-            </button>
-
-            {/* Google Account / Personalized Auto-Save */}
-            {authUserEmail ? (
-              <div className="hidden sm:flex items-center gap-1.5 pl-1.5 pr-2 py-1 rounded-full bg-[#171717] border border-white/[0.1]">
-                {authUserPhoto ? (
-                  <img
-                    src={authUserPhoto}
-                    alt={authUserName || authUserEmail}
-                    className="w-6 h-6 rounded-full object-cover border border-white/20"
-                  />
-                ) : (
-                  <div className="w-6 h-6 rounded-full bg-[#FF6A00] text-white text-[10px] font-bold flex items-center justify-center">
-                    {(authUserName || authUserEmail).charAt(0).toUpperCase()}
-                  </div>
-                )}
-                <div className="flex items-center gap-1 text-[11px] font-semibold text-white max-w-[125px] truncate">
-                  {isAdmin && <Crown className="w-3 h-3 text-[#FFA05C] shrink-0" />}
-                  <span className="truncate">{authUserName || authUserEmail.split('@')[0]}</span>
-                </div>
-                <span
-                  title={
-                    syncStatus === 'syncing'
-                      ? 'Saving progress to cloud...'
-                      : 'Cloud Auto-Save Active'
-                  }
-                  className={`w-2 h-2 rounded-full ${
-                    syncStatus === 'syncing'
-                      ? 'bg-amber-400 animate-ping'
-                      : syncStatus === 'error'
-                      ? 'bg-rose-500'
-                      : 'bg-emerald-400'
-                  }`}
-                />
-                {onSignOut && (
-                  <button
-                    onClick={onSignOut}
-                    title={`Sign out (${authUserEmail})`}
-                    className="p-1 text-[#A5A5A5] hover:text-white rounded-full hover:bg-white/10 transition-colors cursor-pointer"
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-            ) : (
-              onSignInWithGoogle && (
+          {/* Mobile Slide-Down Drawer (< md) */}
+          {mobileMenuOpen && (
+            <div className="md:hidden py-3 border-t border-white/[0.08] grid grid-cols-2 gap-2 pb-4">
+              {onExitToLanding && (
                 <button
-                  onClick={onSignInWithGoogle}
-                  className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-white text-slate-900 hover:bg-amber-50 transition-all shadow-xs cursor-pointer"
-                  title="Sign in with Google for personalized cloud auto-save or Admin access"
-                >
-                  <LogIn className="w-3.5 h-3.5 text-[#FF6A00]" />
-                  <span>Sign In</span>
-                </button>
-              )
-            )}
-
-            {/* Admin / Parent Section Button */}
-            <button
-              onClick={onOpenParent}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all border cursor-pointer ${
-                isParentMode
-                  ? 'bg-[#FF6A00] text-white border-[#FF6A00] shadow-sm'
-                  : isAdmin
-                  ? 'bg-[#FF6A00]/15 hover:bg-[#FF6A00]/25 text-[#FFA05C] border-[#FF6A00]/40'
-                  : 'bg-[#151515] hover:bg-white/[0.05] text-[#A5A5A5] hover:text-white border-white/[0.08]'
-              }`}
-            >
-              <ShieldCheck className="w-3.5 h-3.5 text-[#FF7A18]" />
-              <span className="hidden sm:inline">{isAdmin ? 'Admin Hub' : 'Parent Hub'}</span>
-              <span className="sm:hidden">{isAdmin ? 'Admin' : 'Parent'}</span>
-              {isAdmin && pendingRequestsCount > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold leading-tight">
-                  {pendingRequestsCount}
-                </span>
-              )}
-            </button>
-
-            {/* Mobile Menu Hamburger */}
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden p-2 rounded-xl text-[#A5A5A5] hover:text-white hover:bg-white/[0.06]"
-            >
-              <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                {mobileMenuOpen ? (
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                ) : (
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-                )}
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        {/* Mobile Navigation Dropdown */}
-        {mobileMenuOpen && (
-          <div className="md:hidden py-3 border-t border-white/[0.08] grid grid-cols-2 gap-2 pb-4">
-            {onExitToLanding && (
-              <button
-                onClick={() => {
-                  onExitToLanding();
-                  setMobileMenuOpen(false);
-                }}
-                className="col-span-2 flex items-center justify-center gap-2 p-2.5 rounded-xl text-xs font-bold bg-white/[0.05] text-white border border-white/[0.1]"
-              >
-                ← Back to Overview / Showcase
-              </button>
-            )}
-            <button
-              onClick={() => {
-                setCurrentTab('dashboard');
-                setMobileMenuOpen(false);
-              }}
-              className="flex items-center gap-2 p-2.5 rounded-xl text-xs font-bold bg-[#FF6A00] text-white"
-            >
-              <Target className="w-4 h-4" /> Practice Hub
-            </button>
-            <button
-              onClick={() => {
-                setCurrentTab('semifinal');
-                setMobileMenuOpen(false);
-              }}
-              className={`flex items-center gap-2 p-2.5 rounded-xl text-xs font-bold border ${
-                currentTab === 'semifinal'
-                  ? 'bg-[#FF6A00] text-white border-[#FF6A00]'
-                  : 'bg-[#FF6A00]/15 text-[#FFA05C] border-[#FF6A00]/40'
-              }`}
-            >
-              <Award className="w-4 h-4" /> Semi-Final (3,499)
-            </button>
-            <button
-              onClick={() => {
-                setCurrentTab('bee');
-                setMobileMenuOpen(false);
-              }}
-              className="flex items-center gap-2 p-2.5 rounded-xl text-xs font-bold bg-[#171717] text-white border border-white/[0.08]"
-            >
-              <Trophy className="w-4 h-4" /> Simulator
-            </button>
-            <button
-              onClick={() => {
-                setCurrentTab('review');
-                setMobileMenuOpen(false);
-              }}
-              className="flex items-center gap-2 p-2.5 rounded-xl text-xs font-bold bg-[#171717] text-white border border-white/[0.08]"
-            >
-              <RotateCcw className="w-4 h-4" /> Mistakes
-            </button>
-            <button
-              onClick={() => {
-                setCurrentTab('library');
-                setMobileMenuOpen(false);
-              }}
-              className="flex items-center gap-2 p-2.5 rounded-xl text-xs font-bold bg-[#171717] text-white border border-white/[0.08]"
-            >
-              <BookOpen className="w-4 h-4" /> Syllabus
-            </button>
-            <button
-              onClick={() => {
-                setCurrentTab('uat-lab');
-                setMobileMenuOpen(false);
-              }}
-              className="flex items-center gap-2 p-2.5 rounded-xl text-xs font-bold bg-[#171717] text-white border border-white/[0.08]"
-            >
-              <Volume2 className="w-4 h-4 text-[#FF7A18]" /> Pronunciation
-            </button>
-            {onOpenAiChat && (
-              <button
-                onClick={() => {
-                  onOpenAiChat();
-                  setMobileMenuOpen(false);
-                }}
-                className="col-span-2 flex items-center justify-center gap-2 p-2.5 rounded-xl text-xs font-bold bg-[#FF6A00]/20 text-[#FFA05C] border border-[#FF6A00]/40"
-              >
-                <Sparkles className="w-4 h-4 fill-[#FF6A00] text-[#FF6A00]" />
-                <span>AI Polymath & Spelling Support</span>
-              </button>
-            )}
-            {authUserEmail ? (
-              <button
-                onClick={() => {
-                  onSignOut?.();
-                  setMobileMenuOpen(false);
-                }}
-                className="col-span-2 flex items-center justify-between p-2.5 rounded-xl text-xs font-bold bg-[#171717] text-white border border-white/[0.1]"
-              >
-                <span className="flex items-center gap-1.5 truncate">
-                  <Cloud className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span className="truncate">
-                    {authUserEmail} {isAdmin ? '(Admin)' : ''}
-                  </span>
-                </span>
-                <span className="text-rose-400 ml-2 shrink-0">Sign Out</span>
-              </button>
-            ) : (
-              onSignInWithGoogle && (
-                <button
+                  type="button"
                   onClick={() => {
-                    onSignInWithGoogle();
+                    onExitToLanding();
                     setMobileMenuOpen(false);
                   }}
-                  className="col-span-2 flex items-center justify-center gap-2 p-2.5 rounded-xl text-xs font-bold bg-white text-slate-900"
+                  className="col-span-2 flex items-center justify-center gap-2 p-2.5 rounded-xl text-xs font-bold bg-white/[0.05] text-white border border-white/[0.1]"
                 >
-                  <LogIn className="w-4 h-4 text-[#FF6A00]" />
-                  <span>Sign in with Google (Auto-Save)</span>
+                  ← Back to Overview
                 </button>
-              )
-            )}
-          </div>
-        )}
-      </div>
-    </header>
+              )}
+
+              {navTabs.map((tab) => {
+                const Icon = tab.icon;
+                const isActive = currentTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setCurrentTab(tab.id);
+                      setMobileMenuOpen(false);
+                    }}
+                    className={`flex items-center gap-2 p-3 rounded-xl text-xs font-bold border transition-all ${
+                      isActive
+                        ? 'bg-[#FF6A00] text-white border-[#FF6A00]'
+                        : 'bg-[#16161A] text-[#E5E5EC] border-white/[0.08]'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{tab.label}</span>
+                  </button>
+                );
+              })}
+
+              {onOpenFastTrack && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenFastTrack();
+                    setMobileMenuOpen(false);
+                  }}
+                  className="flex items-center gap-2 p-3 rounded-xl text-xs font-bold bg-amber-500/12 text-amber-300 border border-amber-400/25"
+                >
+                  <Zap className="w-4 h-4 shrink-0" />
+                  <span>Fast Track Plan</span>
+                </button>
+              )}
+
+              {onOpenAiChat && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenAiChat();
+                    setMobileMenuOpen(false);
+                  }}
+                  className="col-span-2 flex items-center justify-center gap-2 p-3 rounded-xl text-xs font-bold bg-[#FF6A00]/18 text-[#FFA05C] border border-[#FF6A00]/35"
+                >
+                  <Sparkles className="w-4 h-4 fill-[#FF6A00] text-[#FF6A00]" />
+                  <span>Open Gemini AI Coach</span>
+                </button>
+              )}
+
+              {authUserEmail ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSignOut?.();
+                    setMobileMenuOpen(false);
+                  }}
+                  className="col-span-2 flex items-center justify-between p-3 rounded-xl text-xs font-bold bg-[#16161A] text-white border border-white/[0.1]"
+                >
+                  <span className="flex items-center gap-2 truncate">
+                    <Cloud className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <span className="truncate">
+                      {authUserEmail} {isAdmin ? '(Admin)' : ''}
+                    </span>
+                  </span>
+                  <span className="text-rose-400 ml-2 shrink-0">Sign Out</span>
+                </button>
+              ) : (
+                onSignInWithGoogle && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSignInWithGoogle();
+                      setMobileMenuOpen(false);
+                    }}
+                    className="col-span-2 flex items-center justify-center gap-2 p-3 rounded-xl text-xs font-bold bg-white text-slate-950"
+                  >
+                    <LogIn className="w-4 h-4 text-[#FF6A00]" />
+                    <span>Sign in with Google</span>
+                  </button>
+                )
+              )}
+            </div>
+          )}
+        </div>
+      </header>
+
+      {/* Mobile Sticky Bottom Navigation Bar (< md) */}
+      <nav
+        aria-label="Mobile quick navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0D0D10]/95 backdrop-blur-xl border-t border-white/[0.1] px-2 pt-1.5 safe-bottom shadow-[0_-10px_30px_rgba(0,0,0,0.7)]"
+      >
+        <div className="grid grid-cols-5 gap-1">
+          {mobileBottomTabs.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = currentTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setCurrentTab(tab.id);
+                  setMobileMenuOpen(false);
+                }}
+                className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl transition-colors cursor-pointer ${
+                  isActive
+                    ? 'text-[#FFA05C] bg-[#FF6A00]/15'
+                    : 'text-[#8F8F9B] hover:text-white'
+                }`}
+              >
+                <Icon className={`w-4 h-4 ${isActive ? 'text-[#FF7A18]' : ''}`} />
+                <span className="text-[10px] font-bold leading-none truncate max-w-full">
+                  {tab.shortLabel}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+    </>
   );
 };
