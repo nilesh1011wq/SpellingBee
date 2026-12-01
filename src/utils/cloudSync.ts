@@ -10,6 +10,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore';
 import { db, OperationType, handleFirestoreError, User } from '../firebase';
@@ -593,18 +594,42 @@ export async function saveGlobalConfigByAdmin(
 export async function fetchAllLearnersForAdmin(): Promise<CloudUserAccount[]> {
   const path = 'users';
   try {
-    const q = query(collection(db, 'users'), orderBy('xp', 'desc'), limit(200));
-    const snap = await getDocs(q);
-    return snap.docs.map((d) => {
+    const pendingQuery = query(
+      collection(db, 'users'),
+      where('approvalStatus', '==', 'pending'),
+      limit(300)
+    );
+    const topQuery = query(collection(db, 'users'), orderBy('xp', 'desc'), limit(300));
+    const [pendingSnap, topSnap] = await Promise.all([
+      getDocs(pendingQuery),
+      getDocs(topQuery),
+    ]);
+
+    const byUid = new Map<string, CloudUserAccount>();
+    const mapDoc = (d: { id: string; data: () => unknown }): CloudUserAccount => {
       const raw = d.data() as Partial<CloudUserAccount>;
       return {
         ...(raw as CloudUserAccount),
+        uid: raw.uid || d.id,
         approvalStatus:
           raw.role === 'admin' || isBootstrappedAdminEmail(raw.email)
             ? 'approved'
             : raw.approvalStatus || 'pending',
       };
+    };
+
+    pendingSnap.docs.forEach((d) => {
+      const acc = mapDoc(d);
+      byUid.set(acc.uid, acc);
     });
+    topSnap.docs.forEach((d) => {
+      const acc = mapDoc(d);
+      if (!byUid.has(acc.uid)) {
+        byUid.set(acc.uid, acc);
+      }
+    });
+
+    return Array.from(byUid.values());
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, path);
   }

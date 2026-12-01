@@ -166,14 +166,16 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
       } else {
         if (profile.soundEnabled) soundEffects.playEncouragingSound();
       }
+      const result = {
+        word: currentWord,
+        userSpelling: cleanInput,
+        isCorrect: correct,
+        timeMs: timeSpent,
+      };
+      onWordAttempted?.(result);
       setSessionResults((prev) => {
         const copy = [...prev];
-        copy[currentIndex] = {
-          word: currentWord,
-          userSpelling: cleanInput,
-          isCorrect: correct,
-          timeMs: timeSpent,
-        };
+        copy[currentIndex] = result;
         return copy;
       });
     }

@@ -52,6 +52,8 @@ import {
   auth,
   googleProvider,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signOut,
   onAuthStateChanged,
   User,
@@ -236,8 +238,19 @@ export default function App() {
 
       setSyncStatus('syncing');
       try {
-        const signupMeta = pendingSignupMetaRef.current;
+        let signupMeta = pendingSignupMetaRef.current;
         pendingSignupMetaRef.current = undefined;
+        if (!signupMeta) {
+          try {
+            const rawMeta = sessionStorage.getItem('lexicon_pending_signup_meta');
+            if (rawMeta) {
+              signupMeta = JSON.parse(rawMeta);
+              sessionStorage.removeItem('lexicon_pending_signup_meta');
+            }
+          } catch {
+            // ignore
+          }
+        }
 
         const { account, isAdmin: adminFlag } = await ensureCloudUserAccount(
           firebaseUser,
@@ -278,8 +291,28 @@ export default function App() {
     setAuthErrorMsg(null);
     pendingSignupMetaRef.current = undefined;
     try {
+      sessionStorage.removeItem('lexicon_pending_signup_meta');
+    } catch {
+      // ignore
+    }
+    try {
       await signInWithPopup(auth, googleProvider);
-    } catch (err) {
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code || '';
+      if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/operation-not-supported-in-this-environment' ||
+        code === 'auth/cancelled-popup-request'
+      ) {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        } catch (redirErr) {
+          const msg = redirErr instanceof Error ? redirErr.message : 'Google Sign-In redirect failed.';
+          setAuthErrorMsg(msg);
+          return;
+        }
+      }
       const message = err instanceof Error ? err.message : 'Google Sign-In cancelled or blocked.';
       setAuthErrorMsg(message);
     }
@@ -287,15 +320,50 @@ export default function App() {
 
   const handleSignUpRequestWithGoogle = async (spellerName: string, note: string) => {
     setAuthErrorMsg(null);
-    pendingSignupMetaRef.current = { spellerName, requestNote: note };
+    const meta = { spellerName, requestNote: note };
+    pendingSignupMetaRef.current = meta;
+    try {
+      sessionStorage.setItem('lexicon_pending_signup_meta', JSON.stringify(meta));
+    } catch {
+      // ignore
+    }
     try {
       await signInWithPopup(auth, googleProvider);
-    } catch (err) {
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code || '';
+      if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/operation-not-supported-in-this-environment' ||
+        code === 'auth/cancelled-popup-request'
+      ) {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        } catch (redirErr) {
+          pendingSignupMetaRef.current = undefined;
+          const msg = redirErr instanceof Error ? redirErr.message : 'Google Sign-Up redirect failed.';
+          setAuthErrorMsg(msg);
+          return;
+        }
+      }
       pendingSignupMetaRef.current = undefined;
+      try {
+        sessionStorage.removeItem('lexicon_pending_signup_meta');
+      } catch {
+        // ignore
+      }
       const message = err instanceof Error ? err.message : 'Google Sign-Up cancelled or blocked.';
       setAuthErrorMsg(message);
     }
   };
+
+  // Surface any redirect auth errors cleanly on mobile
+  useEffect(() => {
+    getRedirectResult(auth).catch((err) => {
+      const message = err instanceof Error ? err.message : 'Google Sign-In redirect failed.';
+      setAuthErrorMsg(message);
+    });
+  }, []);
 
   const handleRefreshApprovalStatus = async () => {
     if (!authUser) return;
@@ -338,17 +406,24 @@ export default function App() {
       setSyncStatus('idle');
       setBestBeeRound(0);
       setViewMode('landing');
-      // Clear local session cache so shared browsers don't retain the previous user's personal history
+      // Clear all user-scoped local session caches so shared browsers never leak previous user history
       try {
         localStorage.removeItem('vihaan_spelling_progress_v2');
         localStorage.removeItem('vihaan_spelling_sessions');
         localStorage.removeItem('vihaan_spelling_profile');
+        localStorage.removeItem('vihaan_spelling_badges_v2');
+        localStorage.removeItem('vihaan_spelling_sets_v2');
+        localStorage.removeItem('vihaan_spelling_words_v2');
+        localStorage.removeItem('lexicon_uat_verified_words');
+        sessionStorage.removeItem('lexicon_pending_signup_meta');
       } catch {
         // ignore
       }
       setProfile(loadUserProfile());
       setProgress({});
       setSessions([]);
+      setBadges(loadBadges());
+      setCompetitionSets(loadCompetitionSets());
     } catch (err) {
       console.error('Sign out error:', err);
     }
