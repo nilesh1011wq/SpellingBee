@@ -7,7 +7,7 @@ interface FloatingAiChatTriggerProps {
 
 export const FloatingAiChatTrigger: React.FC<FloatingAiChatTriggerProps> = ({ onOpen }) => {
   return (
-    <div className="fixed bottom-6 right-6 z-40 flex items-center gap-3">
+    <div className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-40 flex items-center gap-3">
       <button
         onClick={onOpen}
         className="group relative flex items-center gap-2.5 px-4 py-3 rounded-full bg-[#151515]/95 border border-[#FF6A00]/40 hover:border-[#FF6A00] text-white shadow-[0_10px_35px_-5px_rgba(0,0,0,0.8),0_0_25px_-5px_rgba(255,106,0,0.4)] hover:shadow-[0_10px_40px_-5px_rgba(0,0,0,0.9),0_0_35px_-2px_rgba(255,106,0,0.7)] backdrop-blur-xl transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer"
