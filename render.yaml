@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: spelling-bee
+    name: spellingbeepro
     runtime: node
     plan: free
     buildCommand: NODE_ENV=development bun install --frozen-lockfile && bun run build
