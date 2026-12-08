@@ -40,14 +40,11 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <span className="font-extrabold text-base sm:text-lg tracking-tight text-white truncate">
-                LEXICON
-              </span>
-              <span className="text-[10px] font-mono uppercase tracking-wider text-[#FFA05C] font-bold px-1.5 py-0.5 rounded-md bg-[#FF6A00]/15 border border-[#FF6A00]/25 shrink-0">
-                PRO
+                SpellingBee<span className="text-[#FF7A18]">.Cloud</span>
               </span>
             </div>
             <p className="text-[11px] text-[#9E9EA8] -mt-0.5 font-medium hidden sm:block truncate">
-              National Championship Studio · 3,499 Official Words
+              Cloud-Synced Championship Stage · 3,499 Official Words
             </p>
           </div>
         </div>

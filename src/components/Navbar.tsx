@@ -129,7 +129,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     <span className="font-extrabold text-sm sm:text-base lg:text-lg text-white tracking-tight group-hover:text-[#FFA05C] transition-colors truncate">
-                      LEXICON ARENA
+                      SpellingBee<span className="text-[#FF7A18]">.Cloud</span>
                     </span>
                     {isParentMode && (
                       <span className="hidden sm:inline-block text-[10px] font-mono font-bold text-[#FFA05C] bg-[#FF6A00]/15 px-2 py-0.5 rounded-full border border-[#FF6A00]/30 shrink-0">
@@ -138,7 +138,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     )}
                   </div>
                   <p className="text-[10px] text-[#9E9EA8] hidden 2xl:block font-medium truncate">
-                    Championship Studio · 2,499 Prelim + 1,000 Semi-Final
+                    Cloud-Synced Championship Stage · 2,499 Prelim + 1,000 Semi-Final
                   </p>
                 </div>
               </div>
