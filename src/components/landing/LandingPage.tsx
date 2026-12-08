@@ -206,7 +206,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="lg:col-span-7 xl:col-span-8 flex flex-col justify-between gap-5">
             <div className="space-y-4">
               <p className="text-[11px] sm:text-xs font-mono font-bold uppercase tracking-[0.2em] text-[#FFA05C]">
-                Scripps National Spelling Bee Championship Platform
+                SpellingBee.Cloud · Official Stage Simulator
               </p>
 
               <h1 className="text-3xl sm:text-4xl lg:text-5xl xl:text-[54px] font-extrabold tracking-[-0.03em] leading-[1.06] text-white">

@@ -1245,11 +1245,13 @@ export default function App() {
 
       {/* Footer */}
       <footer className="border-t border-white/[0.08] bg-[#0B0B0B] py-6 text-center text-xs text-[#A5A5A5]">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="max-w-[1600px] mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <span className="font-bold text-white">LEXICON ARENA</span>
+            <span className="font-bold text-white">
+              SpellingBee<span className="text-[#FF7A18]">.Cloud</span>
+            </span>
             <span>·</span>
-            <span>National Spelling Bee Championship Platform · Public Open Access</span>
+            <span>National Spelling Bee Championship Platform</span>
           </div>
           <div className="flex items-center gap-3 text-[#A5A5A5]">
             <button

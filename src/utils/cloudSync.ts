@@ -22,6 +22,10 @@ import {
 } from '../types/spelling';
 
 export const BOOTSTRAP_ADMIN_EMAIL = 'parimandape@gmail.com';
+export const BOOTSTRAP_ADMIN_EMAILS = [
+  'parimandape@gmail.com',
+  'nileshmandape@gmail.com',
+];
 
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected';
 
@@ -59,7 +63,8 @@ export interface GlobalCompetitionConfig {
 }
 
 export const isBootstrappedAdminEmail = (email?: string | null): boolean => {
-  return Boolean(email && email.trim().toLowerCase() === BOOTSTRAP_ADMIN_EMAIL);
+  if (!email) return false;
+  return BOOTSTRAP_ADMIN_EMAILS.includes(email.trim().toLowerCase());
 };
 
 export const sanitizeId = (raw: string, maxLen = 64): string => {
