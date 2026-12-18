@@ -47,7 +47,7 @@ import {
   DEFAULT_FAST_TRACK,
   getFastTrackSession,
 } from './utils/storage';
-import { soundEffects } from './utils/audio';
+import { soundEffects, setDefaultPreferredVoiceName } from './utils/audio';
 import {
   auth,
   googleProvider,
@@ -188,6 +188,7 @@ export default function App() {
         name: spellerName || firebaseUser.displayName || prev.name,
         spokenName: voicePrefs.spokenName ?? '',
         announceNameInPractice: voicePrefs.announceNameInPractice ?? true,
+        preferredVoiceName: voicePrefs.preferredVoiceName ?? '',
         xp: accountSnapshot.xp,
         level: accountSnapshot.level,
         streak: accountSnapshot.streak,
@@ -287,7 +288,11 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const authInFlightRef = React.useRef(false);
+
   const handleSignInWithGoogle = async () => {
+    if (authInFlightRef.current) return;
+    authInFlightRef.current = true;
     setAuthErrorMsg(null);
     pendingSignupMetaRef.current = undefined;
     try {
@@ -299,10 +304,13 @@ export default function App() {
       await signInWithPopup(auth, googleProvider);
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code || '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        // User closed popup or clicked twice — don't flash a scary raw Firebase error
+        return;
+      }
       if (
         code === 'auth/popup-blocked' ||
-        code === 'auth/operation-not-supported-in-this-environment' ||
-        code === 'auth/cancelled-popup-request'
+        code === 'auth/operation-not-supported-in-this-environment'
       ) {
         try {
           await signInWithRedirect(auth, googleProvider);
@@ -313,12 +321,21 @@ export default function App() {
           return;
         }
       }
-      const message = err instanceof Error ? err.message : 'Google Sign-In cancelled or blocked.';
+      const message =
+        code === 'auth/unauthorized-domain'
+          ? 'This domain is not authorized in Firebase Authentication settings yet.'
+          : err instanceof Error
+          ? err.message
+          : 'Google Sign-In failed. Please try again.';
       setAuthErrorMsg(message);
+    } finally {
+      authInFlightRef.current = false;
     }
   };
 
   const handleSignUpRequestWithGoogle = async (spellerName: string, note: string) => {
+    if (authInFlightRef.current) return;
+    authInFlightRef.current = true;
     setAuthErrorMsg(null);
     const meta = { spellerName, requestNote: note };
     pendingSignupMetaRef.current = meta;
@@ -331,10 +348,18 @@ export default function App() {
       await signInWithPopup(auth, googleProvider);
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code || '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        pendingSignupMetaRef.current = undefined;
+        try {
+          sessionStorage.removeItem('lexicon_pending_signup_meta');
+        } catch {
+          // ignore
+        }
+        return;
+      }
       if (
         code === 'auth/popup-blocked' ||
-        code === 'auth/operation-not-supported-in-this-environment' ||
-        code === 'auth/cancelled-popup-request'
+        code === 'auth/operation-not-supported-in-this-environment'
       ) {
         try {
           await signInWithRedirect(auth, googleProvider);
@@ -352,8 +377,15 @@ export default function App() {
       } catch {
         // ignore
       }
-      const message = err instanceof Error ? err.message : 'Google Sign-Up cancelled or blocked.';
+      const message =
+        code === 'auth/unauthorized-domain'
+          ? 'This domain is not authorized in Firebase Authentication settings yet.'
+          : err instanceof Error
+          ? err.message
+          : 'Google Sign-Up failed. Please try again.';
       setAuthErrorMsg(message);
+    } finally {
+      authInFlightRef.current = false;
     }
   };
 
@@ -429,9 +461,10 @@ export default function App() {
     }
   };
 
-  // Keep state synced to localStorage
+  // Keep state synced to localStorage and global audio engine
   useEffect(() => {
     saveUserProfile(profile);
+    setDefaultPreferredVoiceName(profile.preferredVoiceName);
   }, [profile]);
 
   useEffect(() => {
@@ -449,10 +482,16 @@ export default function App() {
   const updateProfileFields = (fields: Partial<UserProfile>) => {
     setProfile((prev) => {
       const next = { ...prev, ...fields };
-      if (authUser && (fields.spokenName !== undefined || fields.announceNameInPractice !== undefined)) {
+      if (
+        authUser &&
+        (fields.spokenName !== undefined ||
+          fields.announceNameInPractice !== undefined ||
+          fields.preferredVoiceName !== undefined)
+      ) {
         saveUserVoicePrefs(authUser.uid, {
           spokenName: next.spokenName,
           announceNameInPractice: next.announceNameInPractice,
+          preferredVoiceName: next.preferredVoiceName,
         });
       }
       if (authUser && hasWorkspaceAccess) {

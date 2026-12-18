@@ -261,14 +261,24 @@ export const getAvailableVoices = (): SpeechSynthesisVoice[] => {
   return cachedVoices;
 };
 
+let defaultPreferredVoiceName: string | undefined;
+
+export const setDefaultPreferredVoiceName = (voiceName?: string) => {
+  defaultPreferredVoiceName = voiceName?.trim() || undefined;
+};
+
 // Select the best authentic US English voice available on this platform
 export const getPreferredUsVoice = (preferredName?: string): SpeechSynthesisVoice | null => {
   const voices = getAvailableVoices();
   if (!voices || voices.length === 0) return null;
 
-  // 1. If explicit voice name matches
-  if (preferredName) {
-    const matched = voices.find((v) => v.name.toLowerCase().includes(preferredName.toLowerCase()));
+  const targetName = preferredName?.trim() || defaultPreferredVoiceName;
+
+  // 1. If explicit or user-selected voice name matches
+  if (targetName) {
+    const exact = voices.find((v) => v.name.toLowerCase() === targetName.toLowerCase());
+    if (exact) return exact;
+    const matched = voices.find((v) => v.name.toLowerCase().includes(targetName.toLowerCase()));
     if (matched) return matched;
   }
 
