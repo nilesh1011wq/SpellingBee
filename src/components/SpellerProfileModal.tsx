@@ -8,7 +8,7 @@ import {
   Mic,
 } from 'lucide-react';
 import { UserProfile } from '../types/spelling';
-import { speakWord, formatPersonalizedWordPrompt } from '../utils/audio';
+import { speakWord, formatPersonalizedWordPrompt, getAvailableVoices } from '../utils/audio';
 
 interface SpellerProfileModalProps {
   isOpen: boolean;
@@ -31,8 +31,25 @@ export const SpellerProfileModal: React.FC<SpellerProfileModalProps> = ({
     profile.announceNameInPractice !== false
   );
   const [speechRate, setSpeechRate] = useState(profile.speechRate || 0.9);
+  const [selectedVoice, setSelectedVoice] = useState(profile.preferredVoiceName || '');
+  const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [savedBanner, setSavedBanner] = useState(false);
+
+  useEffect(() => {
+    const refreshVoices = () => {
+      const all = getAvailableVoices();
+      const english = all.filter((v) => v.lang?.toLowerCase().startsWith('en'));
+      setAvailableVoices(english.length > 0 ? english : all);
+    };
+    refreshVoices();
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.addEventListener?.('voiceschanged', refreshVoices);
+      return () => {
+        window.speechSynthesis.removeEventListener?.('voiceschanged', refreshVoices);
+      };
+    }
+  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen) {
@@ -40,10 +57,18 @@ export const SpellerProfileModal: React.FC<SpellerProfileModalProps> = ({
       setSpokenName(profile.spokenName || '');
       setAnnounceInPractice(profile.announceNameInPractice !== false);
       setSpeechRate(profile.speechRate || 0.9);
+      setSelectedVoice(profile.preferredVoiceName || '');
       setError(null);
       setSavedBanner(false);
     }
-  }, [isOpen, profile.name, profile.spokenName, profile.announceNameInPractice, profile.speechRate]);
+  }, [
+    isOpen,
+    profile.name,
+    profile.spokenName,
+    profile.announceNameInPractice,
+    profile.speechRate,
+    profile.preferredVoiceName,
+  ]);
 
   if (!isOpen) return null;
 
@@ -54,7 +79,10 @@ export const SpellerProfileModal: React.FC<SpellerProfileModalProps> = ({
       { name: spellerName.trim() || 'Champion', spokenName: spokenName.trim() },
       'accommodate'
     );
-    speakWord(prompt, { rate: speechRate });
+    speakWord(prompt, {
+      rate: speechRate,
+      voiceName: selectedVoice || undefined,
+    });
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -69,6 +97,7 @@ export const SpellerProfileModal: React.FC<SpellerProfileModalProps> = ({
       name: cleanedName.slice(0, 80),
       spokenName: spokenName.trim().slice(0, 80),
       announceNameInPractice: announceInPractice,
+      preferredVoiceName: selectedVoice,
       speechRate,
     });
     setSavedBanner(true);
@@ -157,6 +186,32 @@ export const SpellerProfileModal: React.FC<SpellerProfileModalProps> = ({
             <p className="text-[11px] text-[#8F8F9B]">
               If the AI voice mispronounces your unique name, type how it sounds phonetically — your display name stays unchanged.
             </p>
+          </div>
+
+          {/* Pronouncer Voice Picker */}
+          <div className="space-y-1.5">
+            <label
+              htmlFor="speller-voice-select"
+              className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[#B4B4BE]"
+            >
+              <span>Pronouncer Voice</span>
+              <span className="text-[10px] font-mono text-[#7F7F8B] normal-case">
+                {availableVoices.length} available on this device
+              </span>
+            </label>
+            <select
+              id="speller-voice-select"
+              value={selectedVoice}
+              onChange={(e) => setSelectedVoice(e.target.value)}
+              className="w-full px-3.5 py-3 rounded-xl bg-[#0C0C0F] border border-white/[0.12] text-sm text-white focus:border-[#FF6A00] focus:outline-none cursor-pointer"
+            >
+              <option value="">Auto Best US Voice (Default)</option>
+              {availableVoices.map((v) => (
+                <option key={`${v.name}-${v.lang}`} value={v.name}>
+                  {v.name} ({v.lang})
+                </option>
+              ))}
+            </select>
           </div>
 
           {/* Live Test Box */}

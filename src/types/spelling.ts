@@ -61,6 +61,7 @@ export interface UserProfile {
   name: string;
   spokenName?: string; // Optional phonetic "Sounds like" pronunciation hint for TTS
   announceNameInPractice?: boolean; // Whether Practice Arena addresses the speller by name
+  preferredVoiceName?: string; // User-selected device TTS voice name
   xp: number;
   level: number;
   streak: number;

@@ -55,6 +55,7 @@ const DEFAULT_PROFILE: UserProfile = {
 export interface UserVoicePersonalization {
   spokenName?: string;
   announceNameInPractice?: boolean;
+  preferredVoiceName?: string;
 }
 
 export function loadUserVoicePrefs(uid: string): UserVoicePersonalization {
@@ -68,6 +69,8 @@ export function loadUserVoicePrefs(uid: string): UserVoicePersonalization {
         typeof parsed.announceNameInPractice === 'boolean'
           ? parsed.announceNameInPractice
           : undefined,
+      preferredVoiceName:
+        typeof parsed.preferredVoiceName === 'string' ? parsed.preferredVoiceName : undefined,
     };
   } catch {
     return {};
@@ -82,6 +85,9 @@ export function saveUserVoicePrefs(uid: string, prefs: UserVoicePersonalization)
       ...(prefs.spokenName !== undefined ? { spokenName: prefs.spokenName } : {}),
       ...(prefs.announceNameInPractice !== undefined
         ? { announceNameInPractice: prefs.announceNameInPractice }
+        : {}),
+      ...(prefs.preferredVoiceName !== undefined
+        ? { preferredVoiceName: prefs.preferredVoiceName }
         : {}),
     };
     localStorage.setItem(`lexicon_voice_prefs_${uid}`, JSON.stringify(merged));
